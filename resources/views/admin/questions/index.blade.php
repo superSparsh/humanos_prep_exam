@@ -39,7 +39,7 @@
                 <td class="max-w-md">{{ \Illuminate\Support\Str::limit($question->stem, 110) }}</td>
                 <td>{{ $question->topic_id ?: '—' }}</td>
                 <td>{{ $question->region_display ?: $question->region_id ?: '—' }}</td>
-                <td><span class="badge badge-muted">{{ $question->review_status }}</span></td>
+                <td><span class="badge badge-muted">{{ \Illuminate\Support\Str::headline($question->review_status ?: 'Pending') }}</span></td>
                 <td>
                     <div class="row-actions">
                         <a class="btn-ghost btn-sm" href="{{ route('admin.questions.edit', $question) }}">Edit</a>

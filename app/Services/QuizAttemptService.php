@@ -35,18 +35,21 @@ class QuizAttemptService
             $this->finalize($open, expire: true);
         }
 
-        $completedCount = QuizAttempt::query()
-            ->where('quiz_id', $quiz->id)
-            ->where('user_id', $user->id)
-            ->whereIn('status', ['submitted', 'expired'])
-            ->count();
+        // Staff can always re-enter for preview/testing; attempt limits apply to students only.
+        if (! $user->canManageContent()) {
+            $completedCount = QuizAttempt::query()
+                ->where('quiz_id', $quiz->id)
+                ->where('user_id', $user->id)
+                ->whereIn('status', ['submitted', 'expired'])
+                ->count();
 
-        if (! $quiz->allow_retakes && $completedCount > 0) {
-            throw ValidationException::withMessages(['quiz' => 'Retakes are not allowed for this quiz.']);
-        }
+            if (! $quiz->allow_retakes && $completedCount > 0) {
+                throw ValidationException::withMessages(['quiz' => 'Retakes are not allowed for this quiz.']);
+            }
 
-        if ($quiz->max_attempts !== null && $completedCount >= $quiz->max_attempts) {
-            throw ValidationException::withMessages(['quiz' => 'Maximum attempts reached.']);
+            if ($quiz->max_attempts !== null && $completedCount >= $quiz->max_attempts) {
+                throw ValidationException::withMessages(['quiz' => 'Maximum attempts reached.']);
+            }
         }
 
         $questionIds = $quiz->questions()->orderByPivot('sort_order')->pluck('questions.id')->all();

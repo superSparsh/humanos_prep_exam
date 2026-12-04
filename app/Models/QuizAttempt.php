@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 #[Fillable([
     'quiz_id', 'user_id', 'status', 'started_at', 'expires_at', 'submitted_at',
@@ -45,5 +46,10 @@ class QuizAttempt extends Model
     {
         return $this->status === 'in_progress'
             && ($this->expires_at === null || $this->expires_at->isFuture());
+    }
+
+    public function statusLabel(): string
+    {
+        return Str::headline((string) $this->status);
     }
 }

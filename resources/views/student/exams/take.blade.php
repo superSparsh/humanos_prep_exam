@@ -10,7 +10,8 @@
             <h1 class="exam-title">{{ $quiz->title }}</h1>
         </div>
         <div class="exam-meta">
-            <div class="exam-chip">Answered <strong>{{ $answeredCount }}</strong>/{{ $total }}</div>
+            <div class="exam-chip">Q <strong>{{ $index }}</strong>/{{ $total }}</div>
+            <div class="exam-chip">Answered <strong>{{ $answeredCount }}</strong></div>
             <div class="exam-chip">Review <strong>{{ $reviewCount }}</strong></div>
             <div class="exam-timer" id="timer" data-expires="{{ optional($attempt->expires_at)->toIso8601String() }}">--:--</div>
         </div>
@@ -19,19 +20,44 @@
 
 <div class="exam-shell">
     <section class="exam-card" id="question-card" data-question-id="{{ $question->id }}">
+        @if($question->target_zid)
+            <div
+                class="exam-viewer"
+                id="exam-3d"
+                data-target-zid="{{ $question->target_zid }}"
+                data-camera-view="{{ $question->camera_view }}"
+                data-highlight="{{ $highlightColour }}"
+            >
+                <div class="exam-sync is-open" id="pack-sync" aria-live="polite">
+                    <h3>3D pack sync</h3>
+                    <p>Download the anatomy models for this quiz once, then they stay cached on this device.</p>
+                    <div class="exam-sync-meta" id="pack-sync-meta">Checking pack…</div>
+                    <div class="exam-sync-bar" aria-hidden="true"><span id="pack-sync-bar"></span></div>
+                    <button type="button" class="exam-btn exam-btn-primary" id="pack-sync-btn" hidden>Download pack</button>
+                    <div class="exam-sync-error" id="pack-sync-error" hidden></div>
+                </div>
+                <model-viewer
+                    id="anatomy-viewer"
+                    alt="Anatomy structure"
+                    camera-controls
+                    touch-action="pan-y"
+                    interaction-prompt="none"
+                    shadow-intensity="0.55"
+                    exposure="1.05"
+                    style="display:none;"
+                ></model-viewer>
+                <div class="exam-viewer-empty" id="anatomy-missing" hidden>
+                    Model not available for this question yet.
+                </div>
+                <div class="exam-viewer-hint">Drag to rotate · Scroll to zoom</div>
+            </div>
+        @endif
+
         <div class="exam-q-label">
             <span>Question {{ $index }} of {{ $total }}</span>
-            <span class="exam-badge">{{ $question->question_id }}</span>
         </div>
 
         <h2 class="exam-stem">{{ $question->stem }}</h2>
-
-        @if($question->target_zid)
-            <div class="exam-hint">
-                3D target: <strong>{{ $question->target_zid }}</strong>
-                @if($question->camera_view) · camera {{ $question->camera_view }} @endif
-            </div>
-        @endif
 
         <div class="exam-options" id="options">
             @foreach($question->optionsMap() as $letter => $text)
@@ -50,15 +76,16 @@
                     <a class="exam-btn" href="{{ route('student.exams.take', ['attempt' => $attempt, 'q' => $index - 1]) }}">← Previous</a>
                 @endif
                 @if($index < $total)
-                    <a class="exam-btn" href="{{ route('student.exams.take', ['attempt' => $attempt, 'q' => $index + 1]) }}">Next →</a>
+                    <a class="exam-btn exam-btn-primary" href="{{ route('student.exams.take', ['attempt' => $attempt, 'q' => $index + 1]) }}">Next →</a>
+                @else
+                    <button type="button" class="exam-btn exam-btn-primary" id="open-submit-inline">Submit exam</button>
                 @endif
             </div>
             <div class="exam-actions-right">
                 <button type="button" class="exam-btn" id="mark-review">
                     {{ optional($currentAnswer)->marked_for_review ? 'Unmark review' : 'Mark for review' }}
                 </button>
-                <button type="button" class="exam-btn" id="clear-answer">Clear</button>
-                <button type="button" class="exam-btn exam-btn-primary" id="open-submit">Submit exam</button>
+                <button type="button" class="exam-btn exam-btn-ghost" id="clear-answer">Clear</button>
             </div>
         </div>
     </section>
@@ -80,6 +107,8 @@
             <div class="exam-legend-row"><span class="q-pill is-review">2</span> Marked for review</div>
             <div class="exam-legend-row"><span class="q-pill">3</span> Not answered</div>
         </div>
+
+        <button type="button" class="exam-btn exam-btn-primary exam-side-submit" id="open-submit">Submit exam</button>
     </aside>
 </div>
 
@@ -102,10 +131,12 @@
 @endsection
 
 @push('scripts')
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 <script>
 (() => {
     const token = document.querySelector('meta[name="csrf-token"]').content;
     const answerUrl = @json(route('student.exams.answer', $attempt));
+    const packManifest = @json($packManifest);
     const card = document.getElementById('question-card');
     const questionId = Number(card.dataset.questionId);
     const timer = document.getElementById('timer');
@@ -157,7 +188,9 @@
     });
 
     const modal = document.getElementById('submit-modal');
-    document.getElementById('open-submit').addEventListener('click', () => modal.classList.add('is-open'));
+    const openSubmit = () => modal.classList.add('is-open');
+    document.getElementById('open-submit').addEventListener('click', openSubmit);
+    document.getElementById('open-submit-inline')?.addEventListener('click', openSubmit);
     document.getElementById('close-submit').addEventListener('click', () => modal.classList.remove('is-open'));
 
     function tick() {
@@ -177,6 +210,172 @@
         setTimeout(tick, 250);
     }
     tick();
+
+    const viewerRoot = document.getElementById('exam-3d');
+    if (!viewerRoot || !packManifest) return;
+
+    const syncEl = document.getElementById('pack-sync');
+    const syncMeta = document.getElementById('pack-sync-meta');
+    const syncBar = document.getElementById('pack-sync-bar');
+    const syncBtn = document.getElementById('pack-sync-btn');
+    const syncError = document.getElementById('pack-sync-error');
+    const viewer = document.getElementById('anatomy-viewer');
+    const missingEl = document.getElementById('anatomy-missing');
+    const targetZid = viewerRoot.dataset.targetZid;
+    const cameraView = viewerRoot.dataset.cameraView || '';
+    const packKey = `humanos.pack.${packManifest.pack_version}`;
+    const cacheName = 'humanos-anatomy-assets';
+
+    function humanSize(bytes) {
+        const units = ['B', 'KB', 'MB', 'GB'];
+        let n = Number(bytes) || 0;
+        let i = 0;
+        while (n >= 1024 && i < units.length - 1) {
+            n /= 1024;
+            i += 1;
+        }
+        return `${n.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+    }
+
+    function cacheRequestFor(file) {
+        return new Request(`https://anatomy.local/pack/${encodeURIComponent(file.zid)}?v=${encodeURIComponent(file.version)}`);
+    }
+
+    function setProgress(done, total) {
+        const pct = total ? Math.round((done / total) * 100) : 0;
+        syncBar.style.width = `${pct}%`;
+        syncMeta.textContent = total
+            ? `Downloading ${done}/${total} · ${humanSize(packManifest.total_size)}`
+            : 'Preparing…';
+    }
+
+    function cameraOrbitFor(view) {
+        const key = String(view || '').toLowerCase();
+        if (key.includes('lateral') || key.includes('side') || key === 'lat') return '90deg 75deg 2.4m';
+        if (key.includes('posterior') || key.includes('back') || key === 'post') return '180deg 75deg 2.4m';
+        if (key.includes('inferior') || key.includes('bottom') || key === 'inf') return '0deg 110deg 2.4m';
+        if (key.includes('superior') || key.includes('top') || key === 'sup') return '0deg 35deg 2.4m';
+        return '25deg 70deg 2.4m';
+    }
+
+    async function cacheHasPack(cache) {
+        const files = packManifest.files || [];
+        if (!files.length) return false;
+        for (const file of files) {
+            if (! (await cache.match(cacheRequestFor(file)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    async function downloadPack() {
+        syncError.hidden = true;
+        syncBtn.hidden = true;
+        syncBtn.disabled = true;
+        const cache = await caches.open(cacheName);
+        const files = packManifest.files || [];
+        let done = 0;
+        setProgress(0, files.length);
+
+        for (const file of files) {
+            const cached = await cache.match(cacheRequestFor(file));
+            if (cached) {
+                done += 1;
+                setProgress(done, files.length);
+                continue;
+            }
+
+            const res = await fetch(file.url, { credentials: 'same-origin' });
+            if (!res.ok) {
+                throw new Error(`Failed to download ${file.filename} (${res.status})`);
+            }
+            await cache.put(cacheRequestFor(file), res.clone());
+            done += 1;
+            setProgress(done, files.length);
+        }
+
+        localStorage.setItem(packKey, '1');
+        syncEl.classList.remove('is-open');
+        await showTargetModel();
+    }
+
+    async function blobUrlForZid(zid) {
+        const file = (packManifest.files || []).find((f) => f.zid === zid);
+        if (!file) return null;
+        const cache = await caches.open(cacheName);
+        let res = await cache.match(cacheRequestFor(file));
+        if (!res) {
+            res = await fetch(file.url, { credentials: 'same-origin' });
+            if (!res.ok) return null;
+            await cache.put(cacheRequestFor(file), res.clone());
+        }
+        const blob = await res.blob();
+        return URL.createObjectURL(blob);
+    }
+
+    async function showTargetModel() {
+        syncMeta.textContent = 'Loading model…';
+        const url = await blobUrlForZid(targetZid);
+        if (!url) {
+            viewer.style.display = 'none';
+            missingEl.hidden = false;
+            return;
+        }
+        missingEl.hidden = true;
+        viewer.style.display = 'block';
+        viewer.setAttribute('src', url);
+        viewer.setAttribute('camera-orbit', cameraOrbitFor(cameraView));
+        viewer.setAttribute('environment-image', 'neutral');
+    }
+
+    async function bootPack() {
+        const files = packManifest.files || [];
+        if (!files.length) {
+            syncEl.classList.remove('is-open');
+            missingEl.hidden = false;
+            return;
+        }
+
+        if (!('caches' in window)) {
+            syncEl.classList.remove('is-open');
+            const file = files.find((f) => f.zid === targetZid);
+            if (!file) {
+                missingEl.hidden = false;
+                return;
+            }
+            viewer.style.display = 'block';
+            viewer.setAttribute('src', file.url);
+            viewer.setAttribute('camera-orbit', cameraOrbitFor(cameraView));
+            return;
+        }
+
+        const cache = await caches.open(cacheName);
+        const ready = await cacheHasPack(cache);
+
+        if (ready) {
+            localStorage.setItem(packKey, '1');
+            syncEl.classList.remove('is-open');
+            await showTargetModel();
+            return;
+        }
+
+        localStorage.removeItem(packKey);
+        syncMeta.textContent = `${files.length} files · ${humanSize(packManifest.total_size)}`;
+        syncBtn.hidden = false;
+        syncBtn.onclick = async () => {
+            try {
+                await downloadPack();
+            } catch (err) {
+                syncError.hidden = false;
+                syncError.textContent = err.message || 'Sync failed';
+                syncBtn.hidden = false;
+                syncBtn.disabled = false;
+            }
+        };
+    }
+
+    bootPack();
 })();
 </script>
 @endpush

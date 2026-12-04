@@ -26,7 +26,7 @@
         </div>
         <div>
             <div class="text-sm font-semibold capitalize tracking-tight text-ink-soft">Status</div>
-            <div class="mt-2 font-semibold capitalize">{{ $attempt->status }}</div>
+            <div class="mt-2 font-semibold">{{ $attempt->statusLabel() }}</div>
         </div>
     </div>
 </div>

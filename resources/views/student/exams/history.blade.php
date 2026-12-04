@@ -24,10 +24,10 @@
                     @if(in_array($attempt->status, ['submitted','expired']))
                         <span class="badge {{ $attempt->passed ? 'badge-ok' : 'badge-bad' }}">{{ $attempt->passed ? 'Pass' : 'Fail' }}</span>
                     @else
-                        <span class="badge badge-warn">In progress</span>
+                        <span class="badge badge-warn">In Progress</span>
                     @endif
                 </td>
-                <td>{{ $attempt->status }}</td>
+                <td>{{ $attempt->statusLabel() }}</td>
                 <td class="text-right">
                     @if($attempt->status === 'in_progress')
                         <a class="btn-primary btn-sm" href="{{ route('student.exams.take', $attempt) }}">Continue</a>

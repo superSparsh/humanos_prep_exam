@@ -25,7 +25,7 @@
                 <td>{{ $attempt->user?->name }} <span class="text-xs text-ink-soft">{{ $attempt->user?->student_code }}</span></td>
                 <td>{{ $attempt->score_correct }}/{{ $attempt->score_total }} ({{ $attempt->score_percent }}%)</td>
                 <td><span class="badge {{ $attempt->passed ? 'badge-ok' : 'badge-bad' }}">{{ $attempt->passed ? 'Pass' : 'Fail' }}</span></td>
-                <td>{{ $attempt->status }}</td>
+                <td>{{ $attempt->statusLabel() }}</td>
                 <td>{{ optional($attempt->submitted_at)->format('d M Y H:i') }}</td>
             </tr>
         @empty

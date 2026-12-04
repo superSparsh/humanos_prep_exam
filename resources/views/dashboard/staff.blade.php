@@ -39,7 +39,7 @@
                     <td>{{ $attempt->score_percent }}%</td>
                     <td>
                         <span class="badge {{ $attempt->passed ? 'badge-ok' : 'badge-warn' }}">
-                            {{ $attempt->status }}{{ $attempt->passed ? ' · pass' : '' }}
+                            {{ $attempt->statusLabel() }}{{ $attempt->passed ? ' · Pass' : '' }}
                         </span>
                     </td>
                     <td class="text-ink-soft">{{ optional($attempt->submitted_at ?? $attempt->created_at)->diffForHumans() }}</td>

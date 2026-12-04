@@ -36,7 +36,7 @@
             @forelse($attempts as $attempt)
                 <a href="{{ route('student.exams.result', $attempt) }}" class="block rounded-xl border border-line p-4 transition hover:border-accent hover:bg-accent-soft/40">
                     <div class="font-semibold">{{ $attempt->quiz?->title }}</div>
-                    <div class="mt-1 text-sm text-ink-soft">{{ $attempt->score_percent }}% · {{ $attempt->status }}</div>
+                    <div class="mt-1 text-sm text-ink-soft">{{ $attempt->score_percent }}% · {{ $attempt->statusLabel() }}</div>
                 </a>
             @empty
                 <div class="text-sm text-ink-soft">No attempts yet.</div>

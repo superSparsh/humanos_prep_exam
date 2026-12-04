@@ -26,8 +26,9 @@
             <input class="input" type="number" min="0" max="100" name="pass_mark" value="{{ old('pass_mark', $quiz->pass_mark) }}" required>
         </div>
         <div>
-            <label class="label">Max attempts (blank = unlimited)</label>
-            <input class="input" type="number" min="1" name="max_attempts" value="{{ old('max_attempts', $quiz->max_attempts) }}">
+            <label class="label">Max attempts (students)</label>
+            <input class="input" type="number" min="1" name="max_attempts" value="{{ old('max_attempts', $quiz->max_attempts) }}" placeholder="Blank = unlimited">
+            <p class="mt-1.5 text-xs text-ink-soft">Applies to students only. Admins and professors can always preview without this limit.</p>
         </div>
         <div>
             <label class="label">Starts at</label>

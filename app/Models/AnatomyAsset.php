@@ -30,12 +30,20 @@ class AnatomyAsset extends Model
     }
 
     /**
-     * Prefer explicit remote URL, then CDN base + filename, then signed local download.
+     * Prefer explicit remote URL, then local signed download, then CDN base + filename.
      */
     public function publicUrl(?\DateTimeInterface $expiresAt = null): string
     {
         if (filled($this->remote_url)) {
             return $this->remote_url;
+        }
+
+        if ($this->isLocal()) {
+            return URL::temporarySignedRoute(
+                'api.assets.download',
+                $expiresAt ?? now()->addHours(6),
+                ['asset' => $this->id]
+            );
         }
 
         $base = rtrim((string) Settings::get('assets_cdn_base_url', ''), '/');

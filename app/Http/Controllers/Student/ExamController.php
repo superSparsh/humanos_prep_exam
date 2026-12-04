@@ -6,12 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
+use App\Services\AnatomyAssetService;
 use App\Services\QuizAttemptService;
+use App\Support\Settings;
 use Illuminate\Http\Request;
 
 class ExamController extends Controller
 {
-    public function __construct(private QuizAttemptService $attempts) {}
+    public function __construct(
+        private QuizAttemptService $attempts,
+        private AnatomyAssetService $anatomyAssets,
+    ) {}
 
     public function index()
     {
@@ -72,6 +77,12 @@ class ExamController extends Controller
         $answeredCount = $palette->where('answered', true)->count();
         $reviewCount = $palette->where('review', true)->count();
 
+        $packZids = $questions
+            ->flatMap(fn (Question $q) => $q->visibleZidList())
+            ->filter()
+            ->unique()
+            ->values();
+
         return view('student.exams.take', [
             'attempt' => $attempt,
             'quiz' => $attempt->quiz,
@@ -83,6 +94,8 @@ class ExamController extends Controller
             'palette' => $palette,
             'answeredCount' => $answeredCount,
             'reviewCount' => $reviewCount,
+            'packManifest' => $this->anatomyAssets->buildPackManifest($packZids),
+            'highlightColour' => (string) Settings::get('highlight_colour', '#E85D04'),
         ]);
     }
 
