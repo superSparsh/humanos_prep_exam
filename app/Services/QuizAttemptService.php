@@ -35,8 +35,11 @@ class QuizAttemptService
             $this->finalize($open, expire: true);
         }
 
-        // Staff can always re-enter for preview/testing; attempt limits apply to students only.
-        if (! $user->canManageContent()) {
+        // Staff + demo student: no attempt caps. Other students follow quiz limits.
+        $unlimitedDemo = $user->email === 'student@humanos.test'
+            || $user->student_code === 'MBBS-2026-001';
+
+        if (! $user->canManageContent() && ! $unlimitedDemo) {
             $completedCount = QuizAttempt::query()
                 ->where('quiz_id', $quiz->id)
                 ->where('user_id', $user->id)
