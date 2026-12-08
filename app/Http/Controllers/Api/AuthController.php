@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -32,32 +33,26 @@ class AuthController extends Controller
             ]);
         }
 
+        // Mobile API is student-only.
+        if ($user->role !== User::ROLE_STUDENT) {
+            Auth::logout();
+            throw ValidationException::withMessages([
+                'email' => ['Only student accounts can use the mobile app.'],
+            ]);
+        }
+
         $user->update(['last_login_at' => now()]);
         $token = $user->createToken($credentials['device_name'] ?? 'mobile')->plainTextToken;
 
         return response()->json([
             'token' => $token,
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'role' => $user->role,
-                'student_code' => $user->student_code,
-            ],
+            'user' => $this->userPayload($user),
         ]);
     }
 
     public function me(Request $request)
     {
-        $user = $request->user();
-
-        return response()->json([
-            'id' => $user->id,
-            'name' => $user->name,
-            'email' => $user->email,
-            'role' => $user->role,
-            'student_code' => $user->student_code,
-        ]);
+        return response()->json($this->userPayload($request->user()));
     }
 
     public function logout(Request $request)
@@ -65,5 +60,16 @@ class AuthController extends Controller
         $request->user()->currentAccessToken()?->delete();
 
         return response()->json(['ok' => true]);
+    }
+
+    private function userPayload(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->role,
+            'student_code' => $user->student_code,
+        ];
     }
 }
