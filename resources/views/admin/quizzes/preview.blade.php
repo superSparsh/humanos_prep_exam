@@ -10,13 +10,13 @@
 
 @section('content')
 <div class="quiz-preview-hero">
-    <div class="min-w-0 flex-1">
+    <div class="min-w-0">
         <div class="preview-kicker">Quiz preview</div>
         <h2 class="quiz-preview-title">{{ $quiz->title }}</h2>
         <p class="quiz-preview-desc">{{ $quiz->description ?: 'No description added for this quiz.' }}</p>
     </div>
 
-    <div class="quiz-preview-stats">
+    <div class="quiz-preview-stats" aria-label="Quiz summary">
         <div class="quiz-preview-stat">
             <span class="quiz-preview-stat-label">Questions</span>
             <strong>{{ $questions->count() }}</strong>
@@ -33,12 +33,6 @@
             <span class="quiz-preview-stat-label">Status</span>
             <strong class="{{ $quiz->is_published ? 'text-ok' : '' }}">{{ $quiz->is_published ? 'Published' : 'Draft' }}</strong>
         </div>
-        @if(($packManifest['total_size'] ?? 0) > 0)
-            <div class="quiz-preview-stat">
-                <span class="quiz-preview-stat-label">3D pack</span>
-                <strong>{{ number_format(($packManifest['total_size'] ?? 0) / 1048576, 1) }} MB</strong>
-            </div>
-        @endif
     </div>
 </div>
 
