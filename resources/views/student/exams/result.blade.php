@@ -87,15 +87,14 @@
                                             $rowClass .= ' border-line bg-white text-ink-soft';
                                         }
                                     @endphp
-                                    <li class="{{ $rowClass }}">
-                                        <span class="font-semibold">{{ $letter }}.</span> {{ $text }}
-                                        @if($isCorrect)
-                                            <span class="ml-2 text-xs font-semibold text-accent">Correct</span>
-                                        @endif
-                                        @if($isSelected && ! $isCorrect)
-                                            <span class="ml-2 text-xs font-semibold text-bad">Your answer</span>
-                                        @elseif($isSelected && $isCorrect)
-                                            <span class="ml-2 text-xs font-semibold text-accent">Your answer</span>
+                                    <li class="{{ $rowClass }} flex items-start justify-between gap-3">
+                                        <span><span class="font-semibold">{{ $letter }}.</span> {{ $text }}</span>
+                                        @if($isCorrect && $isSelected)
+                                            <span class="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[0.6875rem] font-semibold text-accent">You · correct</span>
+                                        @elseif($isCorrect)
+                                            <span class="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[0.6875rem] font-semibold text-accent">Correct</span>
+                                        @elseif($isSelected)
+                                            <span class="shrink-0 rounded-full bg-[#fff7f6] px-2 py-0.5 text-[0.6875rem] font-semibold text-bad">Your answer</span>
                                         @endif
                                     </li>
                                 @endforeach
