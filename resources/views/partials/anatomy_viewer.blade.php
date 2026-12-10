@@ -17,6 +17,7 @@
     $hasRotateMeta = array_key_exists('allowRotate', get_defined_vars());
     $allowRotate = $hasRotateMeta ? (bool) $allowRotate : null;
     $showMeta = $showMeta ?? ($targetZid || $hasRotateMeta);
+    $showHint = $showHint ?? true;
     $sizeClass = match ($size) {
         'sm' => 'anatomy-viewer--sm',
         'lg' => 'anatomy-viewer--lg',
@@ -46,11 +47,13 @@
                 environment-image="neutral"
                 camera-orbit="{{ $orbit }}"
             ></model-viewer>
-            <div class="anatomy-viewer-hint">
-                <span>Drag to rotate</span>
-                <span class="anatomy-viewer-hint-dot" aria-hidden="true"></span>
-                <span>Scroll to zoom</span>
-            </div>
+            @if($showHint)
+                <div class="anatomy-viewer-hint">
+                    <span>Drag to rotate</span>
+                    <span class="anatomy-viewer-hint-dot" aria-hidden="true"></span>
+                    <span>Scroll to zoom</span>
+                </div>
+            @endif
         @else
             <div class="anatomy-viewer-empty">
                 {{ $emptyText }}

@@ -9,35 +9,69 @@
 @endsection
 
 @section('content')
-<div class="preview-split">
-    <div class="preview-split-media">
+@php
+    $camera = strtoupper(trim((string) ($question->camera_view ?: 'ANT')));
+    $metaBits = array_values(array_filter([
+        $question->target_zid ? 'Target '.$question->target_zid : null,
+        $camera,
+        $question->allow_rotate ? 'Rotate on' : 'Rotate off',
+    ]));
+@endphp
+
+<div class="preview-shell">
+    <div class="preview-shell-media">
         @include('partials.anatomy_viewer', [
             'src' => $modelUrl,
             'cameraView' => $question->camera_view ?: 'ANT',
             'size' => 'lg',
-            'targetZid' => $question->target_zid,
-            'allowRotate' => (bool) $question->allow_rotate,
+            'showMeta' => false,
+            'showHint' => true,
             'emptyText' => $question->target_zid
                 ? 'Asset not registered for '.$question->target_zid
                 : 'No target structure on this question.',
         ])
+        @if($metaBits)
+            <p class="preview-media-meta">{{ implode(' · ', $metaBits) }}</p>
+        @endif
     </div>
 
-    <div class="panel p-5 sm:p-6">
-        <div class="text-[0.68rem] font-semibold uppercase tracking-[0.06em] text-accent">{{ $question->question_id }} · v{{ $question->version }}</div>
-        <h2 class="mt-2 section-title leading-snug">{{ $question->stem }}</h2>
-        <div class="mt-5 space-y-2">
+    <div class="preview-shell-copy">
+        <div class="preview-kicker">{{ $question->question_id }} · v{{ $question->version }}</div>
+        <h2 class="preview-stem">{{ $question->stem }}</h2>
+
+        <div class="preview-options">
             @foreach($question->optionsMap() as $letter => $text)
-                <div class="rounded-xl border px-3 py-2.5 text-sm {{ $letter === $question->correct_option ? 'border-accent bg-accent-soft' : 'border-line bg-white' }}">
-                    <span class="font-semibold">{{ $letter }}.</span> {{ $text }}
+                <div class="preview-option {{ $letter === $question->correct_option ? 'is-correct' : '' }}">
+                    <span class="preview-option-letter">{{ $letter }}</span>
+                    <span class="preview-option-text">{{ $text }}</span>
                     @if($letter === $question->correct_option)
-                        <span class="ml-2 text-xs font-semibold text-accent">Correct</span>
+                        <span class="preview-option-tag">Correct</span>
                     @endif
                 </div>
             @endforeach
         </div>
+
         @if($question->key_point)
-            <p class="mt-4 text-sm text-ink-soft"><strong class="text-ink">Key point:</strong> {{ $question->key_point }}</p>
+            <div class="preview-note">
+                <div class="preview-note-label">Key point</div>
+                <p>{{ $question->key_point }}</p>
+            </div>
+        @endif
+
+        @php
+            $rationales = collect(['A','B','C','D'])
+                ->mapWithKeys(fn ($letter) => [$letter => $question->rationaleFor($letter)])
+                ->filter();
+        @endphp
+        @if($rationales->isNotEmpty())
+            <div class="preview-note">
+                <div class="preview-note-label">Rationales</div>
+                <ul class="preview-rationale-list">
+                    @foreach($rationales as $letter => $text)
+                        <li><strong>{{ $letter }}.</strong> {{ $text }}</li>
+                    @endforeach
+                </ul>
+            </div>
         @endif
     </div>
 </div>

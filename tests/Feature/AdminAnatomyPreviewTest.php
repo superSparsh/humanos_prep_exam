@@ -65,8 +65,9 @@ class AdminAnatomyPreviewTest extends TestCase
         $assetPreview = $this->actingAs($admin)
             ->get(route('admin.assets.preview', $asset));
         $assetPreview->assertOk();
-        $assetPreview->assertSee('class="anatomy-viewer anatomy-viewer--stage"', false);
-        $assetPreview->assertSee('asset-studio', false);
+        $assetPreview->assertSee('class="anatomy-viewer anatomy-viewer--lg"', false);
+        $assetPreview->assertSee('asset-preview', false);
+        $assetPreview->assertDontSee('asset-studio', false);
         $assetPreview->assertSee('<model-viewer', false);
         $assetPreview->assertSee('/api/assets/'.$asset->id.'/download', false);
 
@@ -74,7 +75,8 @@ class AdminAnatomyPreviewTest extends TestCase
             ->get(route('admin.questions.preview', $question));
         $questionPreview->assertOk();
         $questionPreview->assertSee('class="anatomy-viewer anatomy-viewer--lg"', false);
-        $questionPreview->assertSee('anatomy-viewer-meta', false);
+        $questionPreview->assertSee('preview-stem', false);
+        $questionPreview->assertSee('preview-option', false);
         $questionPreview->assertSee('<model-viewer', false);
         $questionPreview->assertSee('/api/assets/'.$asset->id.'/download', false);
 
@@ -82,7 +84,8 @@ class AdminAnatomyPreviewTest extends TestCase
             ->get(route('admin.quizzes.preview', $quiz));
         $quizPreview->assertOk();
         $quizPreview->assertSee('class="anatomy-viewer anatomy-viewer--md"', false);
-        $quizPreview->assertSee('anatomy-viewer-meta', false);
+        $quizPreview->assertSee('quiz-preview-hero', false);
+        $quizPreview->assertSee('preview-option', false);
         $quizPreview->assertSee('<model-viewer', false);
         $quizPreview->assertSee('/api/assets/'.$asset->id.'/download', false);
     }
