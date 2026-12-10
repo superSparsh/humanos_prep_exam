@@ -19,6 +19,7 @@
         'pack_version' => $packManifest['pack_version'] ?? null,
         'total_files' => $totalFiles,
         'total_size' => $totalBytes,
+        'missing_zids' => $packManifest['missing_zids'] ?? [],
         'files' => collect($files)->map(fn (array $file) => [
             'zid' => $file['zid'] ?? null,
             'size' => $file['size'] ?? 0,
@@ -107,7 +108,7 @@
                 <p class="prepare-error hidden" id="sync-error"></p>
 
                 @if(!empty($packManifest['missing_zids']))
-                    <p class="prepare-error">
+                    <p class="prepare-error" id="missing-models-note">
                         Some required 3D models are unavailable. Contact your instructor.
                     </p>
                 @endif
@@ -127,6 +128,8 @@
                         </button>
                     </form>
                 @endif
+
+                <button type="button" class="btn-ghost prepare-retry hidden" id="retry-btn">Try again</button>
 
                 <a href="{{ route('student.exams.index') }}" class="prepare-cancel">Back to exams</a>
             </div>
@@ -398,6 +401,13 @@
         opacity: 0.55;
         pointer-events: none;
     }
+    .prepare-retry {
+        width: 100%;
+        min-height: 44px;
+        justify-content: center;
+        margin-top: 0.35rem;
+    }
+    .prepare-retry.hidden { display: none !important; }
     .prepare-cancel {
         text-align: center;
         font-size: 0.8125rem;
@@ -423,6 +433,7 @@
     const errEl = document.getElementById('sync-error');
     const noteEl = document.getElementById('clear-note');
     const startBtn = document.getElementById('start-btn');
+    const retryBtn = document.getElementById('retry-btn');
     const clearBtn = document.getElementById('clear-cache-btn');
     const stepSync = document.getElementById('step-sync');
     const stepReady = document.getElementById('step-ready');
@@ -430,6 +441,7 @@
     const cacheName = 'humanos-anatomy-assets';
     const packKey = `humanos.pack.${pack.pack_version || 'none'}`;
     const hintEl = document.getElementById('sync-hint');
+    const missingModels = Array.isArray(pack.missing_zids) && pack.missing_zids.length > 0;
 
     function humanSize(bytes) {
         const n = Number(bytes) || 0;
@@ -473,7 +485,24 @@
         stepBegin.classList.toggle('is-active', begin);
     }
 
+    function hideRetry() {
+        if (retryBtn) retryBtn.classList.add('hidden');
+    }
+
+    function showRetry() {
+        if (retryBtn) retryBtn.classList.remove('hidden');
+    }
+
     function unlockStart(label) {
+        // Never start until every required model is available + cached.
+        if (missingModels) {
+            lockStart('Unavailable');
+            errEl.classList.remove('hidden');
+            errEl.textContent = 'Some required 3D models are unavailable. Contact your instructor.';
+            setSteps({ ready: true });
+            return;
+        }
+        hideRetry();
         if (mode === 'ready') {
             startBtn.classList.remove('is-disabled');
             startBtn.removeAttribute('aria-disabled');
@@ -490,10 +519,10 @@
         if (mode === 'ready') {
             startBtn.classList.add('is-disabled');
             startBtn.setAttribute('aria-disabled', 'true');
-            startBtn.textContent = label;
+            startBtn.textContent = label || 'Please wait…';
         } else {
             startBtn.disabled = true;
-            startBtn.textContent = label;
+            startBtn.textContent = label || 'Please wait…';
         }
     }
 
@@ -529,6 +558,14 @@
     async function syncPack() {
         setSteps({ syncing: true });
         errEl.classList.add('hidden');
+        hideRetry();
+        lockStart('Please wait…');
+
+        if (missingModels) {
+            setProgress(0, 1, '', 'Error');
+            unlockStart(mode === 'ready' ? 'Continue' : 'Start exam');
+            return;
+        }
 
         if (!files.length) {
             setProgress(1, 1, '', 'Ready');
@@ -540,12 +577,7 @@
         }
 
         if (!('caches' in window)) {
-            setProgress(1, 1, '', 'Ready');
-            if (hintEl) {
-                hintEl.textContent = '';
-            }
-            unlockStart(mode === 'ready' ? 'Continue' : 'Start exam');
-            return;
+            throw new Error('This browser cannot cache 3D models. Try Chrome or Safari, then reload.');
         }
 
         const cache = await caches.open(cacheName);
@@ -612,18 +644,34 @@
             });
     });
 
-    syncPack().catch((err) => {
-        errEl.classList.remove('hidden');
-        errEl.textContent = err.message || 'Something went wrong. Check your connection and try again.';
-        if (mode === 'ready') {
-            startBtn.classList.remove('is-disabled');
-            startBtn.removeAttribute('aria-disabled');
-            startBtn.textContent = 'Continue anyway';
-        } else {
-            startBtn.disabled = false;
-            startBtn.textContent = 'Start anyway';
-        }
-        setSteps({ ready: true, begin: true });
+    function runSync() {
+        syncPack().catch((err) => {
+            errEl.classList.remove('hidden');
+            errEl.textContent = err.message || 'Something went wrong. Check your connection and try again.';
+            setProgress(0, Math.max(files.length, 1), '', 'Error');
+            lockStart('Please wait…');
+            showRetry();
+            setSteps({ syncing: false, ready: false, begin: false });
+            stepSync.classList.add('is-active');
+        });
+    }
+
+    retryBtn?.addEventListener('click', () => {
+        errEl.classList.add('hidden');
+        errEl.textContent = '';
+        hideRetry();
+        runSync();
     });
+
+    // Block disabled Continue link navigation.
+    if (mode === 'ready') {
+        startBtn?.addEventListener('click', (e) => {
+            if (startBtn.classList.contains('is-disabled') || startBtn.getAttribute('aria-disabled') === 'true') {
+                e.preventDefault();
+            }
+        });
+    }
+
+    runSync();
 })();
 </script>
