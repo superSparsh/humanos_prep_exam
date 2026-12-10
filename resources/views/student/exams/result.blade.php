@@ -52,6 +52,7 @@
                             'src' => $url,
                             'cameraView' => $q?->camera_view ?: 'ANT',
                             'size' => 'md',
+                            'showMeta' => false,
                             'emptyText' => $zid ? '3D model unavailable for review.' : 'No 3D on this question.',
                         ])
                     </div>

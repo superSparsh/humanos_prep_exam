@@ -9,25 +9,18 @@
 @endsection
 
 @section('content')
-<div class="grid gap-6 lg:grid-cols-2">
-    <div>
+<div class="preview-split">
+    <div class="preview-split-media">
         @include('partials.anatomy_viewer', [
             'src' => $modelUrl,
             'cameraView' => $question->camera_view ?: 'ANT',
-            'size' => 'md',
+            'size' => 'lg',
+            'targetZid' => $question->target_zid,
+            'allowRotate' => (bool) $question->allow_rotate,
             'emptyText' => $question->target_zid
                 ? 'Asset not registered for '.$question->target_zid
-                : 'No target_zid on this question.',
+                : 'No target structure on this question.',
         ])
-        <div class="mt-3 flex flex-wrap gap-2 text-sm">
-            @if($question->target_zid)
-                <span class="badge badge-muted">Target {{ $question->target_zid }}</span>
-            @endif
-            @if($question->camera_view)
-                <span class="badge badge-muted">{{ $question->camera_view }}</span>
-            @endif
-            <span class="badge badge-muted">{{ $question->allow_rotate ? 'Rotate on' : 'Rotate off' }}</span>
-        </div>
     </div>
 
     <div class="panel p-5 sm:p-6">

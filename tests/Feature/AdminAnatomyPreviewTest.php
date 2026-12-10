@@ -73,14 +73,16 @@ class AdminAnatomyPreviewTest extends TestCase
         $questionPreview = $this->actingAs($admin)
             ->get(route('admin.questions.preview', $question));
         $questionPreview->assertOk();
-        $questionPreview->assertSee('class="anatomy-viewer anatomy-viewer--md"', false);
+        $questionPreview->assertSee('class="anatomy-viewer anatomy-viewer--lg"', false);
+        $questionPreview->assertSee('anatomy-viewer-meta', false);
         $questionPreview->assertSee('<model-viewer', false);
         $questionPreview->assertSee('/api/assets/'.$asset->id.'/download', false);
 
         $quizPreview = $this->actingAs($admin)
             ->get(route('admin.quizzes.preview', $quiz));
         $quizPreview->assertOk();
-        $quizPreview->assertSee('class="anatomy-viewer anatomy-viewer--sm"', false);
+        $quizPreview->assertSee('class="anatomy-viewer anatomy-viewer--md"', false);
+        $quizPreview->assertSee('anatomy-viewer-meta', false);
         $quizPreview->assertSee('<model-viewer', false);
         $quizPreview->assertSee('/api/assets/'.$asset->id.'/download', false);
     }

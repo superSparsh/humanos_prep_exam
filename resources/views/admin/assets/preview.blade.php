@@ -19,6 +19,7 @@
             'src' => $assetUrl,
             'cameraView' => 'ANT',
             'size' => 'stage',
+            'showMeta' => false,
             'emptyText' => 'No URL for this asset.',
         ])
 

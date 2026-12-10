@@ -38,22 +38,21 @@
                 $url = $file['url'] ?? null;
             @endphp
             <div class="panel overflow-hidden p-0">
-                <div class="grid gap-0 lg:grid-cols-2">
-                    <div class="p-4 sm:p-5">
+                <div class="preview-split preview-split--quiz">
+                    <div class="preview-split-media p-4 sm:p-5">
                         @include('partials.anatomy_viewer', [
                             'src' => $url,
                             'cameraView' => $question->camera_view ?: 'ANT',
-                            'size' => 'sm',
-                            'emptyText' => $zid ? 'Missing asset: '.$zid : 'No 3D on this question',
+                            'size' => 'md',
+                            'targetZid' => $zid,
+                            'allowRotate' => (bool) $question->allow_rotate,
+                            'emptyText' => $zid ? 'Missing asset for this target.' : 'No 3D on this question',
                         ])
                     </div>
                     <div class="border-t border-line p-4 sm:p-5 lg:border-l lg:border-t-0">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="badge badge-ok">Q{{ $i + 1 }}</span>
                             <span class="text-xs font-semibold text-ink-soft">{{ $question->question_id }}</span>
-                            @if($zid)
-                                <span class="badge badge-muted">{{ $zid }}</span>
-                            @endif
                         </div>
                         <p class="mt-3 text-sm font-medium leading-relaxed text-ink">{{ $question->stem }}</p>
                         <ul class="mt-3 space-y-1.5 text-sm text-ink-soft">
