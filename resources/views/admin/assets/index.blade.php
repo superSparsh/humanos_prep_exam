@@ -93,7 +93,7 @@
     <div class="panel p-5 sm:p-6">
         <h2 class="section-title">Local upload (dev only)</h2>
         <p class="mt-1 text-sm text-ink-soft">
-            Stores files on this server. Avoid for production packs — they are large and fill disk quickly.
+            Stores files on this server. Avoid for production packs - they are large and fill disk quickly.
         </p>
         <form method="POST" action="{{ route('admin.assets.store') }}" enctype="multipart/form-data" class="mt-5 space-y-4">
             @csrf

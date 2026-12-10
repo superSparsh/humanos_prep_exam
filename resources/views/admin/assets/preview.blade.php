@@ -21,7 +21,7 @@
 @include('partials.anatomy_viewer', [
     'src' => $assetUrl,
     'cameraView' => 'ANT',
-    'heightClass' => 'min-h-[480px] aspect-video',
+    'size' => 'lg',
     'emptyText' => 'No URL for this asset.',
 ])
 

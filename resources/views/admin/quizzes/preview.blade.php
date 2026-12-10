@@ -39,7 +39,7 @@
                         @include('partials.anatomy_viewer', [
                             'src' => $url,
                             'cameraView' => $question->camera_view ?: 'ANT',
-                            'heightClass' => 'min-h-[280px]',
+                            'size' => 'sm',
                             'emptyText' => $zid ? 'Missing asset: '.$zid : 'No 3D on this question',
                         ])
                     </div>

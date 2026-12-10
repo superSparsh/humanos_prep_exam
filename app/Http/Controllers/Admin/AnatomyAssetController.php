@@ -67,7 +67,7 @@ class AnatomyAssetController extends Controller
         if ($result['updated'] > 0) {
             $message .= ", updated {$result['updated']}";
         }
-        $message .= '. Files stay on your CDN — this app only stores metadata.';
+        $message .= '. Files stay on your CDN - this app only stores metadata.';
 
         return back()->with('success', $message);
     }

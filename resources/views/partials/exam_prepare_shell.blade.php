@@ -14,13 +14,25 @@
     $startAction = $mode === 'ready'
         ? route('student.exams.take', ['attempt' => $attempt, 'q' => 1])
         : route('student.exams.start', $quiz);
+    // Student prepare UI: sync needs zid/url/version/size only — no filenames in the page.
+    $studentPack = [
+        'pack_version' => $packManifest['pack_version'] ?? null,
+        'total_files' => $totalFiles,
+        'total_size' => $totalBytes,
+        'files' => collect($files)->map(fn (array $file) => [
+            'zid' => $file['zid'] ?? null,
+            'size' => $file['size'] ?? 0,
+            'version' => $file['version'] ?? null,
+            'url' => $file['url'] ?? null,
+        ])->values()->all(),
+    ];
 @endphp
 
 <div class="prepare-page">
     <div class="prepare-shell"
          id="prepare-root"
          data-mode="{{ $mode }}"
-         data-pack='@json($packManifest)'
+         data-pack='@json($studentPack)'
          data-start-url="{{ $startAction }}">
 
         <header class="prepare-hero">
@@ -70,9 +82,9 @@
                             @if($totalFiles === 0)
                                 No models linked to this exam.
                             @elseif($totalBytes > 0)
-                                {{ $totalFiles }} file{{ $totalFiles === 1 ? '' : 's' }} · {{ number_format($totalBytes / 1048576, 1) }} MB total
+                                {{ $totalFiles }} model{{ $totalFiles === 1 ? '' : 's' }} · {{ number_format($totalBytes / 1048576, 1) }} MB total
                             @else
-                                {{ $totalFiles }} file{{ $totalFiles === 1 ? '' : 's' }}
+                                {{ $totalFiles }} model{{ $totalFiles === 1 ? '' : 's' }}
                             @endif
                         </p>
                     </div>
@@ -85,37 +97,20 @@
                     <div class="prepare-progress-bar" id="sync-bar" style="width:0%"></div>
                 </div>
 
-                <ul class="prepare-file-list" id="file-list">
-                    @forelse($files as $file)
-                        <li class="prepare-file" data-zid="{{ $file['zid'] }}">
-                            <span class="prepare-file-icon" aria-hidden="true"></span>
-                            <div class="prepare-file-copy">
-                                <div class="prepare-file-name">{{ $file['zid'] }}</div>
-                                <div class="prepare-file-meta">
-                                    {{ $file['filename'] ?? '' }}
-                                    @if(!empty($file['size']))
-                                        · {{ number_format($file['size'] / 1048576, 2) }} MB
-                                    @endif
-                                </div>
-                            </div>
-                            <span class="prepare-file-status">Pending</span>
-                        </li>
-                    @empty
-                        <li class="prepare-file is-empty">
-                            <div class="prepare-file-copy">
-                                <div class="prepare-file-name">Nothing to sync</div>
-                                <div class="prepare-file-meta">You can begin the exam without a pack download.</div>
-                            </div>
-                        </li>
-                    @endforelse
-                </ul>
+                <p class="prepare-sync-hint" id="sync-hint">
+                    @if($totalFiles === 0)
+                        Nothing to sync — you can begin when ready.
+                    @else
+                        Preparing models for this exam…
+                    @endif
+                </p>
 
                 <p class="prepare-error hidden" id="sync-error"></p>
                 <p class="prepare-note" id="clear-note" hidden></p>
 
                 @if(!empty($packManifest['missing_zids']))
                     <p class="prepare-error">
-                        Missing on server: {{ implode(', ', $packManifest['missing_zids']) }}
+                        Some required 3D models are unavailable. Contact your instructor.
                     </p>
                 @endif
             </div>
@@ -126,7 +121,7 @@
                         <span class="prepare-step-num">1</span>
                         <div>
                             <strong>Sync models</strong>
-                            <p>Download once — reused on later questions.</p>
+                            <p>Download once - reused on later questions.</p>
                         </div>
                     </li>
                     <li class="prepare-step" id="step-ready">
@@ -368,74 +363,12 @@
         background: linear-gradient(90deg, #14665c, #1a7f72);
         transition: width 0.2s ease;
     }
-    .prepare-file-list {
-        list-style: none;
+    .prepare-sync-hint {
         margin: 0;
-        padding: 0;
-        display: grid;
-        gap: 0.45rem;
-        max-height: 280px;
-        overflow: auto;
-    }
-    .prepare-file {
-        display: grid;
-        grid-template-columns: auto 1fr auto;
-        gap: 0.7rem;
-        align-items: center;
-        padding: 0.65rem 0.75rem;
-        border: 1px solid var(--color-line);
-        border-radius: 12px;
-        background: #fff;
-    }
-    .prepare-file.is-empty {
-        grid-template-columns: 1fr;
-    }
-    .prepare-file.is-done {
-        border-color: #cfe8e3;
-        background: #f3fbf9;
-    }
-    .prepare-file.is-active {
-        border-color: #9fd4cb;
-        box-shadow: 0 0 0 2px rgba(26, 127, 114, 0.12);
-    }
-    .prepare-file.is-error {
-        border-color: #f1c0ba;
-        background: #fff7f6;
-    }
-    .prepare-file-icon {
-        width: 0.65rem;
-        height: 0.65rem;
-        border-radius: 999px;
-        background: #d5dee8;
-    }
-    .prepare-file.is-done .prepare-file-icon { background: #1a7f72; }
-    .prepare-file.is-active .prepare-file-icon {
-        background: #1a7f72;
-        box-shadow: 0 0 0 4px rgba(26, 127, 114, 0.18);
-    }
-    .prepare-file.is-error .prepare-file-icon { background: #b42318; }
-    .prepare-file-name {
         font-size: 0.8125rem;
-        font-weight: 650;
-        color: var(--color-ink);
-        word-break: break-word;
-    }
-    .prepare-file-meta {
-        margin-top: 0.1rem;
-        font-size: 0.7rem;
         color: var(--color-ink-soft);
-        word-break: break-word;
+        line-height: 1.45;
     }
-    .prepare-file-status {
-        font-size: 0.68rem;
-        font-weight: 700;
-        letter-spacing: 0.02em;
-        text-transform: uppercase;
-        color: var(--color-ink-soft);
-    }
-    .prepare-file.is-done .prepare-file-status { color: var(--color-ok); }
-    .prepare-file.is-active .prepare-file-status { color: var(--color-accent); }
-    .prepare-file.is-error .prepare-file-status { color: var(--color-bad); }
     .prepare-error {
         margin: 0.75rem 0 0;
         font-size: 0.8rem;
@@ -530,9 +463,7 @@
     const stepBegin = document.getElementById('step-begin');
     const cacheName = 'humanos-anatomy-assets';
     const packKey = `humanos.pack.${pack.pack_version || 'none'}`;
-    const fileNodes = new Map(
-        [...document.querySelectorAll('.prepare-file[data-zid]')].map((el) => [el.dataset.zid, el])
-    );
+    const hintEl = document.getElementById('sync-hint');
 
     function humanSize(bytes) {
         const units = ['B', 'KB', 'MB', 'GB'];
@@ -547,15 +478,6 @@
 
     function cacheRequestFor(file) {
         return new Request(`https://anatomy.local/pack/${encodeURIComponent(file.zid)}?v=${encodeURIComponent(file.version)}`);
-    }
-
-    function setFileState(zid, state, label) {
-        const el = fileNodes.get(zid);
-        if (!el) return;
-        el.classList.remove('is-done', 'is-active', 'is-error');
-        if (state) el.classList.add(state);
-        const status = el.querySelector('.prepare-file-status');
-        if (status) status.textContent = label;
     }
 
     function setProgress(done, total, label, stateLabel = 'Syncing') {
@@ -616,8 +538,10 @@
             .filter((k) => k.startsWith('humanos.pack.'))
             .forEach((k) => localStorage.removeItem(k));
 
-        files.forEach((file) => setFileState(file.zid, null, 'Pending'));
         setProgress(0, Math.max(files.length, 1), 'Cache cleared. Syncing again…', 'Cleared');
+        if (hintEl) {
+            hintEl.textContent = 'Re-syncing models for this exam…';
+        }
         setSteps({ syncing: true });
         lockStart('Waiting for 3D sync…');
         noteEl.hidden = false;
@@ -631,14 +555,19 @@
         errEl.classList.add('hidden');
 
         if (!files.length) {
-            setProgress(1, 1, 'No 3D models linked — you can begin.', 'Ready');
+            setProgress(1, 1, 'No 3D models linked - you can begin.', 'Ready');
+            if (hintEl) {
+                hintEl.textContent = 'Nothing to sync — you can begin when ready.';
+            }
             unlockStart(mode === 'ready' ? 'Continue to exam' : 'Begin exam');
             return;
         }
 
         if (!('caches' in window)) {
-            files.forEach((file) => setFileState(file.zid, 'is-done', 'Online'));
-            setProgress(1, 1, 'Browser cache unavailable — models will load during the exam.', 'Ready');
+            setProgress(1, 1, 'Browser cache unavailable - models will load during the exam.', 'Ready');
+            if (hintEl) {
+                hintEl.textContent = 'Models will load during the exam if needed.';
+            }
             unlockStart(mode === 'ready' ? 'Continue to exam' : 'Begin exam');
             return;
         }
@@ -648,42 +577,48 @@
 
         for (const file of files) {
             if (await cacheHasFile(cache, file)) {
-                setFileState(file.zid, 'is-done', 'Cached');
                 done += 1;
-            } else {
-                setFileState(file.zid, null, 'Pending');
             }
         }
 
         if (done === files.length) {
             setProgress(files.length, files.length, `Ready · ${files.length} models already on this device`, 'Ready');
+            if (hintEl) {
+                hintEl.textContent = 'All models are ready on this device.';
+            }
             setSteps({ ready: true });
             unlockStart(mode === 'ready' ? 'Continue to exam' : 'Begin exam');
             return;
         }
 
         setProgress(done, files.length, `Downloading ${done}/${files.length} · ${humanSize(pack.total_size)}`, 'Syncing');
+        if (hintEl) {
+            hintEl.textContent = `Syncing models ${done}/${files.length}…`;
+        }
 
         for (const file of files) {
             if (await cacheHasFile(cache, file)) continue;
 
-            setFileState(file.zid, 'is-active', 'Downloading');
             try {
                 const res = await fetch(file.url, { credentials: 'same-origin' });
                 if (!res.ok) {
-                    throw new Error(`Failed to download ${file.filename || file.zid} (${res.status})`);
+                    throw new Error(`Failed to download a required model (${res.status})`);
                 }
                 await cache.put(cacheRequestFor(file), res.clone());
-                setFileState(file.zid, 'is-done', 'Cached');
                 done += 1;
                 setProgress(done, files.length, `Downloading ${done}/${files.length} · ${humanSize(pack.total_size)}`, 'Syncing');
+                if (hintEl) {
+                    hintEl.textContent = `Syncing models ${done}/${files.length}…`;
+                }
             } catch (error) {
-                setFileState(file.zid, 'is-error', 'Failed');
                 throw error;
             }
         }
 
         setProgress(files.length, files.length, `Ready · ${files.length} models cached`, 'Ready');
+        if (hintEl) {
+            hintEl.textContent = 'All models are ready on this device.';
+        }
         unlockStart(mode === 'ready' ? 'Continue to exam' : 'Begin exam');
     }
 

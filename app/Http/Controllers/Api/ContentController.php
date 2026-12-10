@@ -104,6 +104,15 @@ class ContentController extends Controller
             return redirect()->away($asset->publicUrl());
         }
 
-        return Storage::disk('local')->download($asset->path, $asset->filename);
+        // Inline stream so model-viewer / fetch can load the GLB (not a forced download).
+        return Storage::disk('local')->response(
+            $asset->path,
+            $asset->filename,
+            [
+                'Content-Type' => $asset->mime ?: 'model/gltf-binary',
+                'Content-Disposition' => 'inline; filename="'.$asset->filename.'"',
+                'Access-Control-Allow-Origin' => '*',
+            ]
+        );
     }
 }

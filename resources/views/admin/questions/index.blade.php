@@ -37,8 +37,8 @@
             <tr>
                 <td class="font-semibold whitespace-nowrap">{{ $question->question_id }} <span class="text-xs text-ink-soft">v{{ $question->version }}</span></td>
                 <td class="max-w-md">{{ \Illuminate\Support\Str::limit($question->stem, 110) }}</td>
-                <td>{{ $question->topic_id ?: '—' }}</td>
-                <td>{{ $question->region_display ?: $question->region_id ?: '—' }}</td>
+                <td>{{ $question->topic_id ?: '-' }}</td>
+                <td>{{ $question->region_display ?: $question->region_id ?: '-' }}</td>
                 <td><span class="badge badge-muted">{{ \Illuminate\Support\Str::headline($question->review_status ?: 'Pending') }}</span></td>
                 <td>
                     <div class="row-actions">

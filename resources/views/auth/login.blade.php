@@ -18,7 +18,7 @@
             <h1 class="mt-2 font-display text-[clamp(1.85rem,5vw,2.5rem)] leading-[1.1] tracking-tight">Exam Prep Lab</h1>
         </div>
         <p class="max-w-md text-sm leading-relaxed text-white/75 sm:text-[0.9375rem]">
-            Timed quizzes, question bank control, analytics, and APIs for the mobile anatomy trainer — one Laravel workspace for admins, professors, and students.
+            Timed quizzes, question bank control, analytics, and APIs for the mobile anatomy trainer - one Laravel workspace for admins, professors, and students.
         </p>
         <div class="flex flex-wrap gap-2 text-sm">
             <span class="rounded-lg border border-white/15 bg-white/8 px-3 py-2">Admin control</span>

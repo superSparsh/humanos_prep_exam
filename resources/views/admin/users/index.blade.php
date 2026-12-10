@@ -37,7 +37,7 @@
                 <td class="font-semibold">{{ $user->name }}</td>
                 <td>{{ $user->email }}</td>
                 <td><span class="badge badge-muted">{{ $user->roleLabel() }}</span></td>
-                <td>{{ $user->student_code ?: '—' }}</td>
+                <td>{{ $user->student_code ?: '-' }}</td>
                 <td>
                     <span class="badge {{ $user->is_active ? 'badge-ok' : 'badge-bad' }}">
                         {{ $user->is_active ? 'Active' : 'Inactive' }}

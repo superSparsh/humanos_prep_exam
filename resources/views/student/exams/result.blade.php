@@ -43,7 +43,7 @@
             </div>
             <h3 class="mt-3 text-[0.9375rem] font-semibold leading-relaxed tracking-tight">{{ $q?->stem }}</h3>
             <div class="mt-3 grid gap-2 text-sm md:grid-cols-2">
-                <div>Your answer: <strong>{{ $answer->selected_option ?: '—' }}</strong> {{ $q?->optionsMap()[$answer->selected_option] ?? '' }}</div>
+                <div>Your answer: <strong>{{ $answer->selected_option ?: '-' }}</strong> {{ $q?->optionsMap()[$answer->selected_option] ?? '' }}</div>
                 <div>Correct answer: <strong>{{ $q?->correct_option }}</strong> {{ $q?->optionsMap()[$q->correct_option] ?? '' }}</div>
             </div>
             @if($q?->rationaleFor($answer->selected_option ?: $q->correct_option))

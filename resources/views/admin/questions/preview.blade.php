@@ -14,7 +14,7 @@
         @include('partials.anatomy_viewer', [
             'src' => $modelUrl,
             'cameraView' => $question->camera_view ?: 'ANT',
-            'heightClass' => 'min-h-[360px] aspect-video',
+            'size' => 'md',
             'emptyText' => $question->target_zid
                 ? 'Asset not registered for '.$question->target_zid
                 : 'No target_zid on this question.',

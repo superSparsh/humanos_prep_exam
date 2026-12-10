@@ -1,4 +1,4 @@
-# HumanOS Exam Prep Lab — Mobile App Requirements
+# HumanOS Exam Prep Lab - Mobile App Requirements
 
 **For:** Android mobile team  
 **From:** Backend / product  
@@ -26,7 +26,7 @@ Progress for this product is stored on **our backend**.
 
 ## 3. Home
 
-- Show available quiz / practice entry points from the API (e.g. topics, regions, or assigned quizzes — as backend exposes them).
+- Show available quiz / practice entry points from the API (e.g. topics, regions, or assigned quizzes - as backend exposes them).
 - Show simple progress where API provides it (e.g. done count, % correct).
 
 ---
@@ -95,7 +95,7 @@ Anatomy `.glb` files are **large**. Do **not** bundle the whole body in the app.
 
 ## 10. Settings (app)
 
-- Language: English now (Hindi, Kannada, Telugu later — when API supports).
+- Language: English now (Hindi, Kannada, Telugu later - when API supports).
 - Account info, help/support link.
 - Clear cached 3D content (optional but useful).
 

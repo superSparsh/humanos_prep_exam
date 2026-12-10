@@ -7,7 +7,7 @@
 <div class="panel mx-auto max-w-2xl p-5 sm:p-6">
     <h2 class="section-title">Excel upsert</h2>
     <p class="mt-2 text-sm text-ink-soft">
-        Upload the question bank workbook again and again. Rows are matched by <strong>question_id</strong> —
+        Upload the question bank workbook again and again. Rows are matched by <strong>question_id</strong> -
         existing questions update, new ones create.
     </p>
 
