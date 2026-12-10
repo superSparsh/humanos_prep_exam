@@ -30,11 +30,64 @@ class ExamController extends Controller
         return view('student.exams.index', compact('quizzes'));
     }
 
+    /**
+     * Pre-exam screen: auto-sync all quiz 3D assets, then student begins (timer starts on start()).
+     */
+    public function prepare(Request $request, Quiz $quiz)
+    {
+        abort_unless($quiz->is_published || $request->user()->canManageContent(), 404);
+        if (! $quiz->isAvailable() && ! $request->user()->canManageContent()) {
+            return redirect()->route('student.exams.index')
+                ->withErrors(['quiz' => 'This quiz is not available.']);
+        }
+
+        $quiz->loadCount('questions');
+        $questions = $quiz->questions()->orderByPivot('sort_order')->get();
+        $packZids = $questions
+            ->flatMap(fn (Question $q) => $q->visibleZidList())
+            ->filter()
+            ->unique()
+            ->values();
+
+        return view('student.exams.prepare', [
+            'quiz' => $quiz,
+            'packManifest' => $this->anatomyAssets->buildPackManifest($packZids),
+        ]);
+    }
+
     public function start(Request $request, Quiz $quiz)
     {
         $attempt = $this->attempts->start($quiz, $request->user(), 'web');
+        // Timer arms on first take() load so prepare/ready sync does not burn exam time.
+        $attempt->update(['expires_at' => null]);
 
         return redirect()->route('student.exams.take', ['attempt' => $attempt, 'q' => 1]);
+    }
+
+    /**
+     * Invite flow: sync pack for an already-created attempt, then enter live exam.
+     */
+    public function ready(Request $request, QuizAttempt $attempt)
+    {
+        abort_unless($attempt->user_id === $request->user()->id, 403);
+
+        if (! $attempt->isOpen()) {
+            return redirect()->route('student.exams.result', $attempt);
+        }
+
+        $quiz = $attempt->quiz()->withCount('questions')->first();
+        $questions = $this->attempts->orderedQuestions($attempt);
+        $packZids = $questions
+            ->flatMap(fn (Question $q) => $q->visibleZidList())
+            ->filter()
+            ->unique()
+            ->values();
+
+        return view('student.exams.ready', [
+            'quiz' => $quiz,
+            'attempt' => $attempt,
+            'packManifest' => $this->anatomyAssets->buildPackManifest($packZids),
+        ]);
     }
 
     public function take(Request $request, QuizAttempt $attempt)
@@ -45,6 +98,15 @@ class ExamController extends Controller
             $this->attempts->finalize($attempt, expire: $attempt->status === 'in_progress');
 
             return redirect()->route('student.exams.result', $attempt);
+        }
+
+        // Arm the timer on first entry to the live exam (after prepare / invite ready sync).
+        if ($attempt->expires_at === null) {
+            $attempt->update([
+                'expires_at' => now()->addMinutes(max(1, (int) $attempt->quiz->duration_minutes)),
+                'started_at' => $attempt->started_at ?? now(),
+            ]);
+            $attempt->refresh();
         }
 
         // Keep order stable for older attempts created before question_order existed.

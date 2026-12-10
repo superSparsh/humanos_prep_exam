@@ -77,7 +77,7 @@ class ExamPackSyncViewTest extends TestCase
             ->get(route('student.exams.take', ['attempt' => $attempt, 'q' => 1]));
 
         $response->assertOk();
-        $response->assertSee('3D pack sync', false);
+        $response->assertSee('Loading 3D', false);
         $response->assertSee('id="anatomy-viewer"', false);
         $response->assertSee('z0171_Humerus_right', false);
         $response->assertSee('pack_version', false);

@@ -47,8 +47,10 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('role:admin,professor')->prefix('admin')->name('admin.')->group(function () {
         Route::get('questions/import', [QuestionController::class, 'importForm'])->name('questions.import');
         Route::post('questions/import', [QuestionController::class, 'import'])->name('questions.import.store');
+        Route::get('questions/{question}/preview', [QuestionController::class, 'preview'])->name('questions.preview');
         Route::resource('questions', QuestionController::class)->except(['show']);
 
+        Route::get('quizzes/{quiz}/preview', [QuizController::class, 'preview'])->name('quizzes.preview');
         Route::get('quizzes/{quiz}/results', [QuizController::class, 'results'])->name('quizzes.results');
         Route::get('quizzes/{quiz}/invites', [ExamInviteController::class, 'index'])->name('quizzes.invites');
         Route::post('quizzes/{quiz}/invites', [ExamInviteController::class, 'store'])->name('quizzes.invites.store');
@@ -56,6 +58,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::resource('quizzes', QuizController::class)->except(['show']);
 
         Route::get('assets', [AnatomyAssetController::class, 'index'])->name('assets.index');
+        Route::get('assets/{asset}/preview', [AnatomyAssetController::class, 'preview'])->name('assets.preview');
         Route::post('assets', [AnatomyAssetController::class, 'store'])->name('assets.store');
         Route::post('assets/remote', [AnatomyAssetController::class, 'storeRemote'])->name('assets.remote');
         Route::post('assets/sync-questions', [AnatomyAssetController::class, 'syncFromQuestions'])->name('assets.sync');
@@ -67,7 +70,9 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('role:student,admin,professor')->prefix('exams')->name('student.exams.')->group(function () {
         Route::get('/', [ExamController::class, 'index'])->name('index');
         Route::get('/history', [ExamController::class, 'history'])->name('history');
+        Route::get('/{quiz}/prepare', [ExamController::class, 'prepare'])->name('prepare');
         Route::post('/{quiz}/start', [ExamController::class, 'start'])->name('start');
+        Route::get('/attempts/{attempt}/ready', [ExamController::class, 'ready'])->name('ready');
         Route::get('/attempts/{attempt}', [ExamController::class, 'take'])->name('take');
         Route::post('/attempts/{attempt}/answer', [ExamController::class, 'answer'])->name('answer');
         Route::post('/attempts/{attempt}/submit', [ExamController::class, 'submit'])->name('submit');

@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Question;
 use App\Models\Quiz;
+use App\Services\AnatomyAssetService;
 use Illuminate\Http\Request;
 
 class QuizController extends Controller
 {
+    public function __construct(private AnatomyAssetService $anatomyAssets) {}
+
     public function index(Request $request)
     {
         $quizzes = Quiz::query()
@@ -88,6 +91,24 @@ class QuizController extends Controller
             ->paginate(30);
 
         return view('admin.quizzes.results', compact('quiz', 'attempts'));
+    }
+
+    public function preview(Request $request, Quiz $quiz)
+    {
+        $this->authorizeQuiz($request, $quiz);
+
+        $questions = $quiz->questions()->orderByPivot('sort_order')->get();
+        $packZids = $questions
+            ->flatMap(fn (Question $q) => $q->visibleZidList())
+            ->filter()
+            ->unique()
+            ->values();
+
+        return view('admin.quizzes.preview', [
+            'quiz' => $quiz,
+            'questions' => $questions,
+            'packManifest' => $this->anatomyAssets->buildPackManifest($packZids),
+        ]);
     }
 
     protected function validated(Request $request): array

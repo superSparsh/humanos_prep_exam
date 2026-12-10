@@ -91,7 +91,7 @@
 
             <div class="nav-section">
                 <div class="nav-section-label">Exams</div>
-                <a href="{{ route('student.exams.index') }}" class="nav-link {{ request()->routeIs('student.exams.index') || request()->routeIs('student.exams.start') || request()->routeIs('student.exams.take') || request()->routeIs('student.exams.answer') || request()->routeIs('student.exams.submit') || request()->routeIs('student.exams.result') ? 'is-active' : '' }}">
+                <a href="{{ route('student.exams.index') }}" class="nav-link {{ request()->routeIs('student.exams.*') ? 'is-active' : '' }}">
                     <span class="nav-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                     </span>

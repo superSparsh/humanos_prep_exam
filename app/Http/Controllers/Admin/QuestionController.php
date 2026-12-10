@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AnatomyAsset;
 use App\Models\Question;
 use App\Services\QuestionExcelImporter;
 use Illuminate\Http\Request;
@@ -59,6 +60,17 @@ class QuestionController extends Controller
     public function edit(Question $question)
     {
         return view('admin.questions.form', compact('question'));
+    }
+
+    public function preview(Question $question)
+    {
+        $modelUrl = null;
+        if (filled($question->target_zid)) {
+            $asset = AnatomyAsset::query()->where('zid', $question->target_zid)->first();
+            $modelUrl = $asset?->publicUrl();
+        }
+
+        return view('admin.questions.preview', compact('question', 'modelUrl'));
     }
 
     public function update(Request $request, Question $question)

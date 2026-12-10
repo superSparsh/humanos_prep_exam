@@ -44,6 +44,7 @@
                 </td>
                 <td>
                     <div class="row-actions">
+                        <a class="btn-ghost btn-sm" href="{{ route('admin.quizzes.preview', $quiz) }}">Preview</a>
                         <a class="btn-ghost btn-sm" href="{{ route('admin.quizzes.invites', $quiz) }}">Links</a>
                         <a class="btn-ghost btn-sm" href="{{ route('admin.quizzes.results', $quiz) }}">Results</a>
                         <a class="btn-ghost btn-sm" href="{{ route('admin.quizzes.edit', $quiz) }}">Edit</a>

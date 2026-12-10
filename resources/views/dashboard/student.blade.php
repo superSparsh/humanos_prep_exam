@@ -19,10 +19,7 @@
                         <div class="font-semibold">{{ $quiz->title }}</div>
                         <div class="mt-1 text-sm text-ink-soft">{{ $quiz->questions_count }} questions · {{ $quiz->duration_minutes }} min · pass {{ $quiz->pass_mark }}%</div>
                     </div>
-                    <form method="POST" action="{{ route('student.exams.start', $quiz) }}">
-                        @csrf
-                        <button class="btn-primary">Start</button>
-                    </form>
+                    <a href="{{ route('student.exams.prepare', $quiz) }}" class="btn-primary inline-flex">Start</a>
                 </div>
             @empty
                 <div class="rounded-xl border border-dashed border-line bg-paper p-6 text-sm text-ink-soft">No published quizzes yet.</div>

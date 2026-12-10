@@ -42,6 +42,7 @@
                 <td><span class="badge badge-muted">{{ \Illuminate\Support\Str::headline($question->review_status ?: 'Pending') }}</span></td>
                 <td>
                     <div class="row-actions">
+                        <a class="btn-ghost btn-sm" href="{{ route('admin.questions.preview', $question) }}">Preview</a>
                         <a class="btn-ghost btn-sm" href="{{ route('admin.questions.edit', $question) }}">Edit</a>
                         <form method="POST" action="{{ route('admin.questions.destroy', $question) }}" onsubmit="return confirm('Delete question?')">
                             @csrf @method('DELETE')

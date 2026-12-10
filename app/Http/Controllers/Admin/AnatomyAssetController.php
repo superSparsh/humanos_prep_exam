@@ -121,6 +121,14 @@ class AnatomyAssetController extends Controller
         return back()->with('success', "Uploaded {$count} local asset(s). Prefer CDN registration for large production packs.");
     }
 
+    public function preview(AnatomyAsset $asset)
+    {
+        return view('admin.assets.preview', [
+            'asset' => $asset,
+            'assetUrl' => $asset->publicUrl(),
+        ]);
+    }
+
     public function destroy(AnatomyAsset $asset)
     {
         if ($asset->isLocal()) {

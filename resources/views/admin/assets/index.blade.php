@@ -139,6 +139,7 @@
                     </td>
                     <td>
                         <div class="row-actions">
+                            <a class="btn-ghost btn-sm" href="{{ route('admin.assets.preview', $asset) }}">View 3D</a>
                             <form method="POST" action="{{ route('admin.assets.destroy', $asset) }}" onsubmit="return confirm('Delete asset metadata?')">
                                 @csrf @method('DELETE')
                                 <button class="btn-danger-soft btn-sm">Delete</button>

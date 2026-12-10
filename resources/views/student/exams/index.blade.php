@@ -24,10 +24,7 @@
                     <span class="badge badge-muted">Max {{ $quiz->max_attempts }} attempts</span>
                 @endif
             </div>
-            <form method="POST" action="{{ route('student.exams.start', $quiz) }}" class="mt-5">
-                @csrf
-                <button class="btn-primary">Start exam</button>
-            </form>
+            <a href="{{ route('student.exams.prepare', $quiz) }}" class="btn-primary mt-5 inline-flex">Start exam</a>
         </div>
     @empty
         <div class="panel col-span-full p-8 text-ink-soft">No published exams available right now.</div>

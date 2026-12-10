@@ -28,12 +28,11 @@
                 data-camera-view="{{ $question->camera_view }}"
                 data-highlight="{{ $highlightColour }}"
             >
-                <div class="exam-sync is-open" id="pack-sync" aria-live="polite">
-                    <h3>3D pack sync</h3>
-                    <p>Download the anatomy models for this quiz once, then they stay cached on this device.</p>
+                <div class="exam-sync" id="pack-sync" aria-live="polite" hidden>
+                    <h3>Loading 3D…</h3>
+                    <p>Fetching any remaining anatomy models for this question.</p>
                     <div class="exam-sync-meta" id="pack-sync-meta">Checking pack…</div>
                     <div class="exam-sync-bar" aria-hidden="true"><span id="pack-sync-bar"></span></div>
-                    <button type="button" class="exam-btn exam-btn-primary" id="pack-sync-btn" hidden>Download pack</button>
                     <div class="exam-sync-error" id="pack-sync-error" hidden></div>
                 </div>
                 <model-viewer
@@ -217,7 +216,6 @@
     const syncEl = document.getElementById('pack-sync');
     const syncMeta = document.getElementById('pack-sync-meta');
     const syncBar = document.getElementById('pack-sync-bar');
-    const syncBtn = document.getElementById('pack-sync-btn');
     const syncError = document.getElementById('pack-sync-error');
     const viewer = document.getElementById('anatomy-viewer');
     const missingEl = document.getElementById('anatomy-missing');
@@ -271,8 +269,8 @@
 
     async function downloadPack() {
         syncError.hidden = true;
-        syncBtn.hidden = true;
-        syncBtn.disabled = true;
+        syncEl.hidden = false;
+        syncEl.classList.add('is-open');
         const cache = await caches.open(cacheName);
         const files = packManifest.files || [];
         let done = 0;
@@ -297,6 +295,7 @@
 
         localStorage.setItem(packKey, '1');
         syncEl.classList.remove('is-open');
+        syncEl.hidden = true;
         await showTargetModel();
     }
 
@@ -356,23 +355,20 @@
         if (ready) {
             localStorage.setItem(packKey, '1');
             syncEl.classList.remove('is-open');
+            syncEl.hidden = true;
             await showTargetModel();
             return;
         }
 
-        localStorage.removeItem(packKey);
-        syncMeta.textContent = `${files.length} files · ${humanSize(packManifest.total_size)}`;
-        syncBtn.hidden = false;
-        syncBtn.onclick = async () => {
-            try {
-                await downloadPack();
-            } catch (err) {
-                syncError.hidden = false;
-                syncError.textContent = err.message || 'Sync failed';
-                syncBtn.hidden = false;
-                syncBtn.disabled = false;
-            }
-        };
+        // Auto-sync leftover files (prepare page usually already finished this).
+        try {
+            await downloadPack();
+        } catch (err) {
+            syncEl.hidden = false;
+            syncEl.classList.add('is-open');
+            syncError.hidden = false;
+            syncError.textContent = err.message || 'Sync failed';
+        }
     }
 
     bootPack();

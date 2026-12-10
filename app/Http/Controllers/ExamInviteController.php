@@ -83,7 +83,10 @@ class ExamInviteController extends Controller
             'is_active' => false,
         ]);
 
-        return redirect()->route('student.exams.take', ['attempt' => $attempt, 'q' => 1]);
+        // Pause timer until live take; sync 3D on ready page first.
+        $attempt->update(['expires_at' => null]);
+
+        return redirect()->route('student.exams.ready', $attempt);
     }
 
     public function store(Request $request, Quiz $quiz)
