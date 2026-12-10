@@ -4,6 +4,20 @@
 @section('title', 'My results')
 
 @section('content')
+<form class="filter-bar mb-4" method="GET" action="{{ route('student.exams.history') }}">
+    <input
+        class="input"
+        type="search"
+        name="q"
+        value="{{ $q ?? request('q') }}"
+        placeholder="Search by quiz, score, or status"
+    >
+    <button class="btn-secondary" type="submit">Search</button>
+    @if(!empty($q))
+        <a class="btn-ghost" href="{{ route('student.exams.history') }}">Clear</a>
+    @endif
+</form>
+
 <div class="table-wrap">
     <table class="data">
         <thead>
@@ -37,7 +51,7 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="5">No attempts yet.</td></tr>
+            <tr><td colspan="5">{{ !empty($q) ? 'No matching attempts.' : 'No attempts yet.' }}</td></tr>
         @endforelse
         </tbody>
     </table>

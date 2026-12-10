@@ -144,30 +144,42 @@ class StudentController extends Controller
 
         $attempt->load(['quiz', 'answers.question']);
 
+        $orderedQuestions = $this->attempts->orderedQuestions($attempt);
+        $answerRows = $attempt->answers->keyBy('question_id');
+
+        $packZids = $orderedQuestions
+            ->flatMap(fn ($q) => $q->visibleZidList())
+            ->filter()
+            ->unique()
+            ->values();
+
         return response()->json([
             'data' => [
                 'attempt' => $this->attemptSummary($attempt),
-                'answers' => $attempt->answers->map(function ($answer) {
-                    $q = $answer->question;
+                'pack_manifest' => $this->anatomyAssets->buildPackManifest($packZids),
+                'answers' => $orderedQuestions->values()->map(function ($q, $index) use ($answerRows) {
+                    $answer = $answerRows->get($q->id);
+                    $options = $q->optionsMap();
 
                     return [
-                        'question_id' => $q?->question_id,
-                        'db_id' => $q?->id,
-                        'stem' => $q?->stem_mobile ?: $q?->stem,
-                        'selected_option' => $answer->selected_option,
-                        'correct_option' => $q?->correct_option,
-                        'is_correct' => (bool) $answer->is_correct,
-                        'option_text' => $q && $answer->selected_option
-                            ? ($q->optionsMap()[$answer->selected_option] ?? null)
+                        'number' => $index + 1,
+                        'question_id' => $q->question_id,
+                        'db_id' => $q->id,
+                        'stem' => $q->stem_mobile ?: $q->stem,
+                        'options' => $options,
+                        'selected_option' => $answer?->selected_option,
+                        'correct_option' => $q->correct_option,
+                        'is_correct' => (bool) ($answer?->is_correct),
+                        'option_text' => $answer?->selected_option
+                            ? ($options[$answer->selected_option] ?? null)
                             : null,
-                        'correct_text' => $q
-                            ? ($q->optionsMap()[$q->correct_option] ?? null)
-                            : null,
-                        'rationale' => $q
-                            ? $q->rationaleFor($answer->selected_option ?: $q->correct_option)
-                            : null,
-                        'key_point' => $q?->key_point,
-                        'time_taken_seconds' => $answer->time_taken_seconds,
+                        'correct_text' => $options[$q->correct_option] ?? null,
+                        'rationale' => $q->rationaleFor($answer?->selected_option ?: $q->correct_option),
+                        'key_point' => $q->key_point,
+                        'target_zid' => $q->target_zid,
+                        'camera_view' => $q->camera_view,
+                        'allow_rotate' => (bool) $q->allow_rotate,
+                        'time_taken_seconds' => $answer?->time_taken_seconds,
                     ];
                 })->values(),
             ],

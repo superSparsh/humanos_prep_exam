@@ -235,12 +235,26 @@ class ExamController extends Controller
 
     public function history(Request $request)
     {
+        $q = trim((string) $request->query('q', ''));
+
         $attempts = QuizAttempt::query()
             ->with('quiz')
             ->where('user_id', $request->user()->id)
+            ->when($q !== '', function ($query) use ($q) {
+                $term = '%'.$q.'%';
+                $query->where(function ($inner) use ($term, $q) {
+                    $inner->whereHas('quiz', fn ($quiz) => $quiz->where('title', 'like', $term))
+                        ->orWhere('status', 'like', $term)
+                        ->orWhere('score_percent', 'like', $term);
+                    if (is_numeric($q)) {
+                        $inner->orWhere('score_percent', (float) $q);
+                    }
+                });
+            })
             ->latest()
-            ->paginate(20);
+            ->paginate(20)
+            ->withQueryString();
 
-        return view('student.exams.history', compact('attempts'));
+        return view('student.exams.history', compact('attempts', 'q'));
     }
 }
