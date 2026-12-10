@@ -65,7 +65,7 @@
                         <span class="prepare-ring-sub" id="sync-state">Checking</span>
                     </div>
                 </div>
-                <p class="prepare-ring-meta" id="sync-meta">Checking cache…</p>
+                <p class="prepare-ring-meta" id="sync-meta">Getting ready…</p>
             </div>
         </header>
 
@@ -73,19 +73,19 @@
             <div class="prepare-panel">
                 <div class="prepare-panel-head">
                     <div>
-                        <h2 class="prepare-panel-title">3D model pack</h2>
+                        <h2 class="prepare-panel-title">Before you start</h2>
                         <p class="prepare-panel-sub" id="pack-summary">
                             @if($totalFiles === 0)
-                                Ready when you are.
+                                You can start when ready.
                             @elseif($totalBytes > 0)
                                 About {{ number_format($totalBytes / 1048576, 1) }} MB
                             @else
-                                Preparing 3D for this exam
+                                Loading your 3D views…
                             @endif
                         </p>
                     </div>
-                    <button type="button" class="prepare-clear-btn" id="clear-cache-btn" title="Remove cached 3D models from this browser">
-                        Clear cached 3D
+                    <button type="button" class="prepare-clear-btn" id="clear-cache-btn" title="Clear saved 3D views on this device">
+                        Clear cache
                     </button>
                 </div>
 
@@ -93,13 +93,7 @@
                     <div class="prepare-progress-bar" id="sync-bar" style="width:0%"></div>
                 </div>
 
-                <p class="prepare-sync-hint" id="sync-hint">
-                    @if($totalFiles === 0)
-                        Nothing to sync — you can begin when ready.
-                    @else
-                        Preparing models for this exam…
-                    @endif
-                </p>
+                <p class="prepare-sync-hint" id="sync-hint" hidden></p>
 
                 <p class="prepare-error hidden" id="sync-error"></p>
                 <p class="prepare-note" id="clear-note" hidden></p>
@@ -116,22 +110,22 @@
                     <li class="prepare-step is-active" id="step-sync">
                         <span class="prepare-step-num">1</span>
                         <div>
-                            <strong>Sync models</strong>
-                            <p>Download once - reused on later questions.</p>
+                            <strong>Get ready</strong>
+                            <p>We load the 3D views you’ll need for the questions.</p>
                         </div>
                     </li>
                     <li class="prepare-step" id="step-ready">
                         <span class="prepare-step-num">2</span>
                         <div>
-                            <strong>Confirm ready</strong>
-                            <p>Progress hits 100% and Begin unlocks.</p>
+                            <strong>Wait for 100%</strong>
+                            <p>When loading finishes, you can start.</p>
                         </div>
                     </li>
                     <li class="prepare-step" id="step-begin">
                         <span class="prepare-step-num">3</span>
                         <div>
-                            <strong>Begin exam</strong>
-                            <p>Timer starts on the first question screen.</p>
+                            <strong>Start the exam</strong>
+                            <p>Your timer begins after you tap Begin.</p>
                         </div>
                     </li>
                 </ol>
@@ -141,13 +135,13 @@
                        class="btn-primary prepare-cta is-disabled"
                        id="start-btn"
                        aria-disabled="true">
-                        Waiting for 3D sync…
+                        Please wait…
                     </a>
                 @else
                     <form method="POST" action="{{ $startAction }}" id="start-form">
                         @csrf
                         <button type="submit" class="btn-primary prepare-cta" id="start-btn" disabled>
-                            Waiting for 3D sync…
+                            Please wait…
                         </button>
                     </form>
                 @endif
@@ -543,14 +537,14 @@
             .filter((k) => k.startsWith('humanos.pack.'))
             .forEach((k) => localStorage.removeItem(k));
 
-        setProgress(0, Math.max(files.length, 1), 'Cache cleared. Syncing again…', 'Cleared');
+        setProgress(0, Math.max(files.length, 1), 'Loading…', 'Loading');
         if (hintEl) {
-            hintEl.textContent = 'Re-syncing models for this exam…';
+            hintEl.textContent = '';
         }
         setSteps({ syncing: true });
-        lockStart('Waiting for 3D sync…');
-        noteEl.hidden = false;
-        noteEl.textContent = 'Cached 3D models removed from this browser. Re-syncing now…';
+        lockStart('Please wait…');
+        noteEl.hidden = true;
+        noteEl.textContent = '';
 
         await syncPack();
     }
@@ -560,20 +554,20 @@
         errEl.classList.add('hidden');
 
         if (!files.length) {
-            setProgress(1, 1, 'No 3D models linked - you can begin.', 'Ready');
+            setProgress(1, 1, 'Ready', 'Ready');
             if (hintEl) {
-                hintEl.textContent = 'Nothing to sync — you can begin when ready.';
+                hintEl.textContent = '';
             }
-            unlockStart(mode === 'ready' ? 'Continue to exam' : 'Begin exam');
+            unlockStart(mode === 'ready' ? 'Continue' : 'Start exam');
             return;
         }
 
         if (!('caches' in window)) {
-            setProgress(1, 1, 'Browser cache unavailable - models will load during the exam.', 'Ready');
+            setProgress(1, 1, 'Ready', 'Ready');
             if (hintEl) {
-                hintEl.textContent = 'Models will load during the exam if needed.';
+                hintEl.textContent = '';
             }
-            unlockStart(mode === 'ready' ? 'Continue to exam' : 'Begin exam');
+            unlockStart(mode === 'ready' ? 'Continue' : 'Start exam');
             return;
         }
 
@@ -587,23 +581,23 @@
         }
 
         if (done === files.length) {
-            setProgress(files.length, files.length, 'Ready · models already on this device', 'Ready');
+            setProgress(files.length, files.length, 'Ready', 'Ready');
             if (hintEl) {
-                hintEl.textContent = 'All models are ready on this device.';
+                hintEl.textContent = '';
             }
             setSteps({ ready: true });
-            unlockStart(mode === 'ready' ? 'Continue to exam' : 'Begin exam');
+            unlockStart(mode === 'ready' ? 'Continue' : 'Start exam');
             return;
         }
 
         const pctLabel = (finished) => {
             const pct = Math.round((finished / files.length) * 100);
-            return `Syncing ${pct}%${sizeSuffix()}`;
+            return `Loading ${pct}%${sizeSuffix()}`;
         };
 
-        setProgress(done, files.length, pctLabel(done), 'Syncing');
+        setProgress(done, files.length, pctLabel(done), 'Loading');
         if (hintEl) {
-            hintEl.textContent = 'Preparing models for this exam…';
+            hintEl.textContent = '';
         }
 
         for (const file of files) {
@@ -616,17 +610,17 @@
                 }
                 await cache.put(cacheRequestFor(file), res.clone());
                 done += 1;
-                setProgress(done, files.length, pctLabel(done), 'Syncing');
+                setProgress(done, files.length, pctLabel(done), 'Loading');
             } catch (error) {
                 throw error;
             }
         }
 
-        setProgress(files.length, files.length, 'Ready · models cached on this device', 'Ready');
+        setProgress(files.length, files.length, 'Ready', 'Ready');
         if (hintEl) {
-            hintEl.textContent = 'All models are ready on this device.';
+            hintEl.textContent = '';
         }
-        unlockStart(mode === 'ready' ? 'Continue to exam' : 'Begin exam');
+        unlockStart(mode === 'ready' ? 'Continue' : 'Start exam');
     }
 
     clearBtn?.addEventListener('click', () => {
@@ -643,14 +637,14 @@
 
     syncPack().catch((err) => {
         errEl.classList.remove('hidden');
-        errEl.textContent = err.message || 'Sync failed. Check your connection and retry.';
+        errEl.textContent = err.message || 'Something went wrong. Check your connection and try again.';
         if (mode === 'ready') {
             startBtn.classList.remove('is-disabled');
             startBtn.removeAttribute('aria-disabled');
             startBtn.textContent = 'Continue anyway';
         } else {
             startBtn.disabled = false;
-            startBtn.textContent = 'Begin exam anyway';
+            startBtn.textContent = 'Start anyway';
         }
         setSteps({ ready: true, begin: true });
     });
