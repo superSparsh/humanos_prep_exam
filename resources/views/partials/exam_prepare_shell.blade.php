@@ -35,323 +35,168 @@
          data-pack='@json($studentPack)'
          data-start-url="{{ $startAction }}">
 
-        <header class="prepare-hero">
-            <div class="prepare-hero-copy">
-                <p class="prepare-kicker">Exam prep</p>
+        <div class="prepare-simple">
+            <div class="prepare-simple-copy">
+                <p class="prepare-kicker">Timed test</p>
                 <h1 class="prepare-title">{{ $quiz->title }}</h1>
-                <p class="prepare-lede">
-                    Models sync to this browser first. The timer starts only when you begin the exam.
-                </p>
-                <div class="prepare-stats">
-                    <div class="prepare-stat">
-                        <span class="prepare-stat-value">{{ $questionsCount }}</span>
-                        <span class="prepare-stat-label">Questions</span>
-                    </div>
-                    <div class="prepare-stat">
-                        <span class="prepare-stat-value">{{ $quiz->duration_minutes }}</span>
-                        <span class="prepare-stat-label">Minutes</span>
-                    </div>
-                    <div class="prepare-stat">
-                        <span class="prepare-stat-value">{{ $quiz->pass_mark }}%</span>
-                        <span class="prepare-stat-label">Pass mark</span>
-                    </div>
+                @if(filled($quiz->description))
+                    <p class="prepare-lede">{{ $quiz->description }}</p>
+                @endif
+                <div class="prepare-badges">
+                    <span class="badge badge-muted">{{ $questionsCount }} questions</span>
+                    <span class="badge badge-muted">{{ $quiz->duration_minutes }} min</span>
+                    <span class="badge badge-muted">Pass {{ $quiz->pass_mark }}%</span>
                 </div>
             </div>
 
-            <div class="prepare-ring-card" aria-live="polite">
+            <div class="prepare-simple-sync" aria-live="polite">
                 <div class="prepare-ring" id="sync-ring" style="--pct: 0;">
                     <div class="prepare-ring-inner">
                         <span class="prepare-ring-pct" id="sync-pct">0%</span>
                         <span class="prepare-ring-sub" id="sync-state">Checking</span>
                     </div>
                 </div>
-                <p class="prepare-ring-meta" id="sync-meta">Checking cache…</p>
-            </div>
-        </header>
-
-        <section class="prepare-body">
-            <div class="prepare-panel">
-                <div class="prepare-panel-head">
-                    <div>
-                        <h2 class="prepare-panel-title">3D model pack</h2>
-                        <p class="prepare-panel-sub" id="pack-summary">
-                            @if($totalFiles === 0)
-                                No models linked to this exam.
-                            @elseif($totalBytes > 0)
-                                About {{ number_format($totalBytes / 1048576, 1) }} MB to sync
-                            @else
-                                Models sync before the timer starts
-                            @endif
-                        </p>
+                <div class="prepare-simple-progress">
+                    <div class="prepare-progress-track" aria-hidden="true">
+                        <div class="prepare-progress-bar" id="sync-bar" style="width:0%"></div>
                     </div>
-                    <button type="button" class="prepare-clear-btn" id="clear-cache-btn" title="Remove cached 3D models from this browser">
-                        Clear cached 3D
-                    </button>
-                </div>
-
-                <div class="prepare-progress-track" aria-hidden="true">
-                    <div class="prepare-progress-bar" id="sync-bar" style="width:0%"></div>
-                </div>
-
-                <p class="prepare-sync-hint" id="sync-hint">
-                    @if($totalFiles === 0)
-                        Nothing to sync — you can begin when ready.
-                    @else
-                        Preparing models for this exam…
+                    <p class="prepare-ring-meta" id="sync-meta">Preparing…</p>
+                    <p class="prepare-sync-hint" id="sync-hint" hidden></p>
+                    <p class="prepare-error hidden" id="sync-error"></p>
+                    <p class="prepare-note" id="clear-note" hidden></p>
+                    @if(!empty($packManifest['missing_zids']))
+                        <p class="prepare-error">Some required 3D models are unavailable. Contact your instructor.</p>
                     @endif
-                </p>
-
-                <p class="prepare-error hidden" id="sync-error"></p>
-                <p class="prepare-note" id="clear-note" hidden></p>
-
-                @if(!empty($packManifest['missing_zids']))
-                    <p class="prepare-error">
-                        Some required 3D models are unavailable. Contact your instructor.
-                    </p>
-                @endif
+                </div>
             </div>
 
-            <div class="prepare-aside">
-                <ol class="prepare-steps">
-                    <li class="prepare-step is-active" id="step-sync">
-                        <span class="prepare-step-num">1</span>
-                        <div>
-                            <strong>Sync models</strong>
-                            <p>Download once - reused on later questions.</p>
-                        </div>
-                    </li>
-                    <li class="prepare-step" id="step-ready">
-                        <span class="prepare-step-num">2</span>
-                        <div>
-                            <strong>Confirm ready</strong>
-                            <p>Progress hits 100% and Begin unlocks.</p>
-                        </div>
-                    </li>
-                    <li class="prepare-step" id="step-begin">
-                        <span class="prepare-step-num">3</span>
-                        <div>
-                            <strong>Begin exam</strong>
-                            <p>Timer starts on the first question screen.</p>
-                        </div>
-                    </li>
-                </ol>
+            <div class="prepare-simple-actions">
+                {{-- Keep hidden step markers for existing JS --}}
+                <span id="step-sync" class="hidden"></span>
+                <span id="step-ready" class="hidden"></span>
+                <span id="step-begin" class="hidden"></span>
+                <span id="pack-summary" class="hidden"></span>
+                <button type="button" class="btn-ghost btn-sm" id="clear-cache-btn">Clear cache</button>
 
                 @if($mode === 'ready')
                     <a href="{{ $startAction }}"
                        class="btn-primary prepare-cta is-disabled"
                        id="start-btn"
                        aria-disabled="true">
-                        Waiting for 3D sync…
+                        Preparing…
                     </a>
                 @else
-                    <form method="POST" action="{{ $startAction }}" id="start-form">
+                    <form method="POST" action="{{ $startAction }}" id="start-form" class="prepare-start-form">
                         @csrf
                         <button type="submit" class="btn-primary prepare-cta" id="start-btn" disabled>
-                            Waiting for 3D sync…
+                            Preparing…
                         </button>
                     </form>
                 @endif
 
                 <a href="{{ route('student.exams.index') }}" class="prepare-cancel">Back to exams</a>
             </div>
-        </section>
+        </div>
     </div>
 </div>
 
 <style>
     .prepare-page {
         margin: -0.25rem auto 0;
-        max-width: 920px;
+        max-width: 560px;
     }
     .prepare-shell {
         overflow: hidden;
         border: 1px solid var(--color-line);
-        border-radius: 18px;
+        border-radius: 1rem;
         background: #fff;
         box-shadow: 0 10px 30px rgba(15, 33, 51, 0.06);
     }
-    .prepare-hero {
+    .prepare-simple {
         display: grid;
-        gap: 1.5rem;
-        padding: 1.35rem 1.25rem 1.4rem;
-        background:
-            radial-gradient(ellipse 55% 70% at 85% 20%, rgba(26, 127, 114, 0.22), transparent 60%),
-            linear-gradient(145deg, #132433 0%, #0d1822 55%, #102433 100%);
-        color: #e8eef4;
-    }
-    @media (min-width: 720px) {
-        .prepare-hero {
-            grid-template-columns: minmax(0, 1fr) auto;
-            align-items: center;
-            padding: 1.6rem 1.75rem;
-        }
+        gap: 1.25rem;
+        padding: 1.35rem 1.35rem 1.4rem;
     }
     .prepare-kicker {
         margin: 0;
-        font-size: 0.6875rem;
-        font-weight: 650;
-        letter-spacing: 0.08em;
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
-        color: #8ec9c0;
+        color: var(--color-accent);
     }
     .prepare-title {
         margin: 0.45rem 0 0;
-        font-size: clamp(1.25rem, 2.4vw, 1.65rem);
+        font-size: 1.25rem;
         font-weight: 700;
-        letter-spacing: -0.025em;
-        line-height: 1.2;
-        color: #fff;
+        letter-spacing: -0.02em;
+        color: var(--color-ink);
+        line-height: 1.3;
     }
     .prepare-lede {
-        margin: 0.65rem 0 0;
-        max-width: 38ch;
+        margin: 0.55rem 0 0;
         font-size: 0.875rem;
-        line-height: 1.55;
-        color: #a8b7c7;
+        line-height: 1.5;
+        color: var(--color-ink-soft);
     }
-    .prepare-stats {
+    .prepare-badges {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.55rem;
-        margin-top: 1.1rem;
+        gap: 0.4rem;
+        margin-top: 0.9rem;
     }
-    .prepare-stat {
-        min-width: 4.5rem;
-        padding: 0.55rem 0.7rem;
-        border: 1px solid rgba(255,255,255,0.1);
-        border-radius: 12px;
-        background: rgba(15, 28, 40, 0.45);
-    }
-    .prepare-stat-value {
-        display: block;
-        font-size: 1rem;
-        font-weight: 700;
-        font-variant-numeric: tabular-nums;
-        letter-spacing: -0.02em;
-        color: #fff;
-    }
-    .prepare-stat-label {
-        display: block;
-        margin-top: 0.15rem;
-        font-size: 0.6875rem;
-        color: #8aa0b5;
-    }
-    .prepare-ring-card {
-        justify-self: start;
-        text-align: center;
-    }
-    @media (min-width: 720px) {
-        .prepare-ring-card { justify-self: end; }
+    .prepare-simple-sync {
+        display: grid;
+        gap: 0.9rem;
+        justify-items: center;
+        padding: 1rem;
+        border: 1px solid var(--color-line);
+        border-radius: 0.9rem;
+        background: #f7fafc;
     }
     .prepare-ring {
         --pct: 0;
-        width: 118px;
-        height: 118px;
-        margin: 0 auto;
+        width: 96px;
+        height: 96px;
         border-radius: 999px;
-        background:
-            conic-gradient(#1a7f72 calc(var(--pct) * 1%), rgba(255,255,255,0.12) 0);
+        background: conic-gradient(var(--color-accent) calc(var(--pct) * 1%), #dfe7ee 0);
         display: grid;
         place-items: center;
-        box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
     }
     .prepare-ring-inner {
-        width: 92px;
-        height: 92px;
+        width: 74px;
+        height: 74px;
         border-radius: 999px;
-        background: #0d1822;
+        background: #fff;
         display: grid;
         place-content: center;
         gap: 0.1rem;
     }
     .prepare-ring-pct {
-        font-size: 1.35rem;
+        font-size: 1.15rem;
         font-weight: 750;
         font-variant-numeric: tabular-nums;
         letter-spacing: -0.03em;
-        color: #fff;
+        color: var(--color-ink);
         line-height: 1;
     }
     .prepare-ring-sub {
-        font-size: 0.65rem;
-        font-weight: 650;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: #8aa0b5;
-    }
-    .prepare-ring-meta {
-        margin: 0.7rem 0 0;
-        max-width: 16rem;
-        font-size: 0.75rem;
-        line-height: 1.4;
-        color: #c5d2de;
-    }
-    .prepare-body {
-        display: grid;
-        gap: 1rem;
-        padding: 1.1rem 1.1rem 1.25rem;
-    }
-    @media (min-width: 860px) {
-        .prepare-body {
-            grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.85fr);
-            gap: 1.15rem;
-            padding: 1.25rem 1.5rem 1.5rem;
-        }
-    }
-    .prepare-panel,
-    .prepare-aside {
-        border: 1px solid var(--color-line);
-        border-radius: 14px;
-        background: #f7fafc;
-    }
-    .prepare-panel { padding: 1rem; }
-    .prepare-aside {
-        padding: 1rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0.9rem;
-    }
-    .prepare-panel-head {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 0.75rem;
-        margin-bottom: 0.85rem;
-    }
-    .prepare-panel-title {
-        margin: 0;
-        font-size: 0.9375rem;
+        font-size: 0.62rem;
         font-weight: 700;
-        letter-spacing: -0.015em;
-        color: var(--color-ink);
-    }
-    .prepare-panel-sub {
-        margin: 0.2rem 0 0;
-        font-size: 0.775rem;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
         color: var(--color-ink-soft);
     }
-    .prepare-clear-btn {
-        flex-shrink: 0;
-        border: 1px solid var(--color-line);
-        border-radius: 999px;
-        background: #fff;
-        color: var(--color-ink-soft);
-        font-size: 0.72rem;
-        font-weight: 650;
-        padding: 0.4rem 0.75rem;
-        cursor: pointer;
-    }
-    .prepare-clear-btn:hover {
-        border-color: #f1c0ba;
-        color: var(--color-bad);
-        background: #fff7f6;
+    .prepare-simple-progress {
+        width: 100%;
+        text-align: center;
     }
     .prepare-progress-track {
-        height: 7px;
+        width: 100%;
+        height: 0.4rem;
         border-radius: 999px;
         background: #e4ebf2;
         overflow: hidden;
-        margin-bottom: 0.85rem;
     }
     .prepare-progress-bar {
         height: 100%;
@@ -359,68 +204,34 @@
         background: linear-gradient(90deg, #14665c, #1a7f72);
         transition: width 0.2s ease;
     }
-    .prepare-sync-hint {
-        margin: 0;
+    .prepare-ring-meta {
+        margin: 0.65rem 0 0;
         font-size: 0.8125rem;
+        font-weight: 650;
+        color: var(--color-ink);
+    }
+    .prepare-sync-hint,
+    .prepare-note {
+        margin: 0.4rem 0 0;
+        font-size: 0.75rem;
         color: var(--color-ink-soft);
-        line-height: 1.45;
     }
     .prepare-error {
-        margin: 0.75rem 0 0;
+        margin: 0.5rem 0 0;
         font-size: 0.8rem;
         color: var(--color-bad);
     }
-    .prepare-note {
-        margin: 0.65rem 0 0;
-        font-size: 0.78rem;
-        color: var(--color-ink-soft);
+    .prepare-simple-actions {
+        display: grid;
+        gap: 0.65rem;
+        justify-items: stretch;
     }
-    .prepare-steps {
-        list-style: none;
+    .prepare-start-form {
         margin: 0;
-        padding: 0;
-        display: grid;
-        gap: 0.7rem;
-    }
-    .prepare-step {
-        display: grid;
-        grid-template-columns: auto 1fr;
-        gap: 0.7rem;
-        align-items: start;
-        opacity: 0.55;
-    }
-    .prepare-step.is-active,
-    .prepare-step.is-done { opacity: 1; }
-    .prepare-step-num {
-        width: 1.55rem;
-        height: 1.55rem;
-        border-radius: 999px;
-        display: grid;
-        place-items: center;
-        background: #e4ebf2;
-        color: var(--color-ink-soft);
-        font-size: 0.72rem;
-        font-weight: 750;
-    }
-    .prepare-step.is-active .prepare-step-num,
-    .prepare-step.is-done .prepare-step-num {
-        background: var(--color-accent);
-        color: #fff;
-    }
-    .prepare-step strong {
-        display: block;
-        font-size: 0.8125rem;
-        color: var(--color-ink);
-    }
-    .prepare-step p {
-        margin: 0.15rem 0 0;
-        font-size: 0.75rem;
-        line-height: 1.4;
-        color: var(--color-ink-soft);
     }
     .prepare-cta {
         width: 100%;
-        min-height: 48px;
+        min-height: 46px;
         justify-content: center;
     }
     .prepare-cta.is-disabled,
@@ -434,6 +245,9 @@
         font-weight: 650;
         color: var(--color-ink-soft);
         text-decoration: underline;
+    }
+    #clear-cache-btn {
+        justify-self: center;
     }
 </style>
 
@@ -462,14 +276,23 @@
     const hintEl = document.getElementById('sync-hint');
 
     function humanSize(bytes) {
-        const units = ['B', 'KB', 'MB', 'GB'];
-        let n = Number(bytes) || 0;
+        const n = Number(bytes) || 0;
+        if (n < 1024) {
+            return '';
+        }
+        const units = ['KB', 'MB', 'GB'];
+        let value = n / 1024;
         let i = 0;
-        while (n >= 1024 && i < units.length - 1) {
-            n /= 1024;
+        while (value >= 1024 && i < units.length - 1) {
+            value /= 1024;
             i += 1;
         }
-        return `${n.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+        return `${value.toFixed(1)} ${units[i]}`;
+    }
+
+    function sizeSuffix() {
+        const size = humanSize(pack.total_size);
+        return size ? ` · ${size}` : '';
     }
 
     function cacheRequestFor(file) {
@@ -534,14 +357,13 @@
             .filter((k) => k.startsWith('humanos.pack.'))
             .forEach((k) => localStorage.removeItem(k));
 
-        setProgress(0, Math.max(files.length, 1), 'Cache cleared. Syncing again…', 'Cleared');
+        setProgress(0, Math.max(files.length, 1), 'Clearing cache…', 'Cleared');
         if (hintEl) {
-            hintEl.textContent = 'Re-syncing models for this exam…';
+            hintEl.hidden = true;
         }
         setSteps({ syncing: true });
-        lockStart('Waiting for 3D sync…');
-        noteEl.hidden = false;
-        noteEl.textContent = 'Cached 3D models removed from this browser. Re-syncing now…';
+        lockStart('Preparing…');
+        noteEl.hidden = true;
 
         await syncPack();
     }
@@ -551,19 +373,13 @@
         errEl.classList.add('hidden');
 
         if (!files.length) {
-            setProgress(1, 1, 'No 3D models linked - you can begin.', 'Ready');
-            if (hintEl) {
-                hintEl.textContent = 'Nothing to sync — you can begin when ready.';
-            }
+            setProgress(1, 1, 'Ready', 'Ready');
             unlockStart(mode === 'ready' ? 'Continue to exam' : 'Begin exam');
             return;
         }
 
         if (!('caches' in window)) {
-            setProgress(1, 1, 'Browser cache unavailable - models will load during the exam.', 'Ready');
-            if (hintEl) {
-                hintEl.textContent = 'Models will load during the exam if needed.';
-            }
+            setProgress(1, 1, 'Ready', 'Ready');
             unlockStart(mode === 'ready' ? 'Continue to exam' : 'Begin exam');
             return;
         }
@@ -578,10 +394,7 @@
         }
 
         if (done === files.length) {
-            setProgress(files.length, files.length, 'Ready · models already on this device', 'Ready');
-            if (hintEl) {
-                hintEl.textContent = 'All models are ready on this device.';
-            }
+            setProgress(files.length, files.length, 'Ready', 'Ready');
             setSteps({ ready: true });
             unlockStart(mode === 'ready' ? 'Continue to exam' : 'Begin exam');
             return;
@@ -589,13 +402,10 @@
 
         const pctLabel = (finished) => {
             const pct = Math.round((finished / files.length) * 100);
-            return `Syncing ${pct}% · ${humanSize(pack.total_size)}`;
+            return `Preparing ${pct}%${sizeSuffix()}`;
         };
 
         setProgress(done, files.length, pctLabel(done), 'Syncing');
-        if (hintEl) {
-            hintEl.textContent = 'Preparing models for this exam…';
-        }
 
         for (const file of files) {
             if (await cacheHasFile(cache, file)) continue;
@@ -613,10 +423,7 @@
             }
         }
 
-        setProgress(files.length, files.length, 'Ready · models cached on this device', 'Ready');
-        if (hintEl) {
-            hintEl.textContent = 'All models are ready on this device.';
-        }
+        setProgress(files.length, files.length, 'Ready', 'Ready');
         unlockStart(mode === 'ready' ? 'Continue to exam' : 'Begin exam');
     }
 

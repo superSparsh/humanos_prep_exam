@@ -242,8 +242,10 @@
     function setProgress(done, total) {
         const pct = total ? Math.round((done / total) * 100) : 0;
         syncBar.style.width = `${pct}%`;
+        const bytes = Number(packManifest.total_size) || 0;
+        const size = bytes >= 1024 ? ` · ${humanSize(bytes)}` : '';
         syncMeta.textContent = total
-            ? `Syncing ${pct}% · ${humanSize(packManifest.total_size)}`
+            ? `Preparing ${pct}%${size}`
             : 'Preparing…';
     }
 
