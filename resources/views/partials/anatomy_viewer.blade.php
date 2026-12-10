@@ -13,6 +13,7 @@
     $sizeClass = match ($size) {
         'sm' => 'anatomy-viewer--sm',
         'lg' => 'anatomy-viewer--lg',
+        'stage' => 'anatomy-viewer--stage',
         default => 'anatomy-viewer--md',
     };
     $orbit = match (true) {

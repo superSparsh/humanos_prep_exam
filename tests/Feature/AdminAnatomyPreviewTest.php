@@ -65,7 +65,8 @@ class AdminAnatomyPreviewTest extends TestCase
         $assetPreview = $this->actingAs($admin)
             ->get(route('admin.assets.preview', $asset));
         $assetPreview->assertOk();
-        $assetPreview->assertSee('class="anatomy-viewer anatomy-viewer--lg"', false);
+        $assetPreview->assertSee('class="anatomy-viewer anatomy-viewer--stage"', false);
+        $assetPreview->assertSee('asset-studio', false);
         $assetPreview->assertSee('<model-viewer', false);
         $assetPreview->assertSee('/api/assets/'.$asset->id.'/download', false);
 

@@ -55,10 +55,6 @@
                         <span class="prepare-stat-value">{{ $quiz->pass_mark }}%</span>
                         <span class="prepare-stat-label">Pass mark</span>
                     </div>
-                    <div class="prepare-stat">
-                        <span class="prepare-stat-value">{{ $totalFiles }}</span>
-                        <span class="prepare-stat-label">3D models</span>
-                    </div>
                 </div>
             </div>
 
@@ -82,9 +78,9 @@
                             @if($totalFiles === 0)
                                 No models linked to this exam.
                             @elseif($totalBytes > 0)
-                                {{ $totalFiles }} model{{ $totalFiles === 1 ? '' : 's' }} · {{ number_format($totalBytes / 1048576, 1) }} MB total
+                                About {{ number_format($totalBytes / 1048576, 1) }} MB to sync
                             @else
-                                {{ $totalFiles }} model{{ $totalFiles === 1 ? '' : 's' }}
+                                Models sync before the timer starts
                             @endif
                         </p>
                     </div>
@@ -582,7 +578,7 @@
         }
 
         if (done === files.length) {
-            setProgress(files.length, files.length, `Ready · ${files.length} models already on this device`, 'Ready');
+            setProgress(files.length, files.length, 'Ready · models already on this device', 'Ready');
             if (hintEl) {
                 hintEl.textContent = 'All models are ready on this device.';
             }
@@ -591,9 +587,14 @@
             return;
         }
 
-        setProgress(done, files.length, `Downloading ${done}/${files.length} · ${humanSize(pack.total_size)}`, 'Syncing');
+        const pctLabel = (finished) => {
+            const pct = Math.round((finished / files.length) * 100);
+            return `Syncing ${pct}% · ${humanSize(pack.total_size)}`;
+        };
+
+        setProgress(done, files.length, pctLabel(done), 'Syncing');
         if (hintEl) {
-            hintEl.textContent = `Syncing models ${done}/${files.length}…`;
+            hintEl.textContent = 'Preparing models for this exam…';
         }
 
         for (const file of files) {
@@ -606,16 +607,13 @@
                 }
                 await cache.put(cacheRequestFor(file), res.clone());
                 done += 1;
-                setProgress(done, files.length, `Downloading ${done}/${files.length} · ${humanSize(pack.total_size)}`, 'Syncing');
-                if (hintEl) {
-                    hintEl.textContent = `Syncing models ${done}/${files.length}…`;
-                }
+                setProgress(done, files.length, pctLabel(done), 'Syncing');
             } catch (error) {
                 throw error;
             }
         }
 
-        setProgress(files.length, files.length, `Ready · ${files.length} models cached`, 'Ready');
+        setProgress(files.length, files.length, 'Ready · models cached on this device', 'Ready');
         if (hintEl) {
             hintEl.textContent = 'All models are ready on this device.';
         }
