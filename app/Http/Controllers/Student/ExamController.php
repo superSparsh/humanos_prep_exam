@@ -219,7 +219,18 @@ class ExamController extends Controller
 
         $attempt->load(['quiz', 'answers.question']);
 
-        return view('student.exams.result', compact('attempt'));
+        $packZids = $attempt->answers
+            ->map(fn ($answer) => $answer->question)
+            ->filter()
+            ->flatMap(fn (Question $question) => $question->visibleZidList())
+            ->filter()
+            ->unique()
+            ->values();
+
+        return view('student.exams.result', [
+            'attempt' => $attempt,
+            'packManifest' => $this->anatomyAssets->buildPackManifest($packZids),
+        ]);
     }
 
     public function history(Request $request)

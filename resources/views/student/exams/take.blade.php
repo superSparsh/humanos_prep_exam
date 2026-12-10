@@ -243,7 +243,7 @@
         const pct = total ? Math.round((done / total) * 100) : 0;
         syncBar.style.width = `${pct}%`;
         syncMeta.textContent = total
-            ? `Downloading ${done}/${total} · ${humanSize(packManifest.total_size)}`
+            ? `Syncing ${pct}% · ${humanSize(packManifest.total_size)}`
             : 'Preparing…';
     }
 

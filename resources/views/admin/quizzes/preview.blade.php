@@ -19,7 +19,11 @@
         <span class="badge {{ $quiz->is_published ? 'badge-ok' : 'badge-muted' }}">
             {{ $quiz->is_published ? 'Published' : 'Draft' }}
         </span>
-        <span class="badge badge-muted">{{ $packManifest['total_files'] }} 3D files · {{ number_format(($packManifest['total_size'] ?? 0) / 1048576, 1) }} MB</span>
+        @if(($packManifest['total_size'] ?? 0) > 0)
+            <span class="badge badge-muted">3D pack · {{ number_format(($packManifest['total_size'] ?? 0) / 1048576, 1) }} MB</span>
+        @elseif(($packManifest['total_files'] ?? 0) > 0)
+            <span class="badge badge-muted">3D pack</span>
+        @endif
     </div>
 </div>
 
