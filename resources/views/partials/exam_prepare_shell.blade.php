@@ -70,40 +70,14 @@
         </header>
 
         <section class="prepare-body">
-            <div class="prepare-panel">
-                <div class="prepare-panel-head">
-                    <div>
-                        <h2 class="prepare-panel-title">Before you start</h2>
-                        <p class="prepare-panel-sub" id="pack-summary">
-                            @if($totalFiles === 0)
-                                You can start when ready.
-                            @elseif($totalBytes > 0)
-                                About {{ number_format($totalBytes / 1048576, 1) }} MB
-                            @else
-                                Loading your 3D views…
-                            @endif
-                        </p>
-                    </div>
-                    <button type="button" class="prepare-clear-btn" id="clear-cache-btn" title="Clear saved 3D views on this device">
-                        Clear cache
-                    </button>
-                </div>
-
-                <div class="prepare-progress-track" aria-hidden="true">
-                    <div class="prepare-progress-bar" id="sync-bar" style="width:0%"></div>
-                </div>
-
-                <p class="prepare-sync-hint" id="sync-hint" hidden></p>
-
-                <p class="prepare-error hidden" id="sync-error"></p>
-                <p class="prepare-note" id="clear-note" hidden></p>
-
-                @if(!empty($packManifest['missing_zids']))
-                    <p class="prepare-error">
-                        Some required 3D models are unavailable. Contact your instructor.
-                    </p>
-                @endif
+            {{-- Hidden sync hooks for JS (progress still drives the hero ring) --}}
+            <div class="prepare-progress-track" aria-hidden="true" hidden>
+                <div class="prepare-progress-bar" id="sync-bar" style="width:0%"></div>
             </div>
+            <span id="pack-summary" hidden></span>
+            <span id="sync-hint" hidden></span>
+            <span id="clear-note" hidden></span>
+            <button type="button" id="clear-cache-btn" hidden></button>
 
             <div class="prepare-aside">
                 <ol class="prepare-steps">
@@ -125,10 +99,18 @@
                         <span class="prepare-step-num">3</span>
                         <div>
                             <strong>Start the exam</strong>
-                            <p>Your timer begins after you tap Begin.</p>
+                            <p>Your timer begins after you tap Start exam.</p>
                         </div>
                     </li>
                 </ol>
+
+                <p class="prepare-error hidden" id="sync-error"></p>
+
+                @if(!empty($packManifest['missing_zids']))
+                    <p class="prepare-error">
+                        Some required 3D models are unavailable. Contact your instructor.
+                    </p>
+                @endif
 
                 @if($mode === 'ready')
                     <a href="{{ $startAction }}"
@@ -285,21 +267,15 @@
         gap: 1rem;
         padding: 1.1rem 1.1rem 1.25rem;
     }
-    @media (min-width: 860px) {
+    @media (min-width: 720px) {
         .prepare-body {
-            grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.85fr);
-            gap: 1.15rem;
             padding: 1.25rem 1.5rem 1.5rem;
         }
     }
-    .prepare-panel,
     .prepare-aside {
         border: 1px solid var(--color-line);
         border-radius: 14px;
         background: #f7fafc;
-    }
-    .prepare-panel { padding: 1rem; }
-    .prepare-aside {
         padding: 1rem;
         display: flex;
         flex-direction: column;
@@ -485,7 +461,8 @@
         pctEl.textContent = `${pct}%`;
         ring.style.setProperty('--pct', String(pct));
         stateEl.textContent = stateLabel;
-        meta.textContent = label;
+        meta.textContent = label || '';
+        meta.hidden = !label;
     }
 
     function setSteps({ syncing = false, ready = false, begin = false } = {}) {
@@ -554,7 +531,7 @@
         errEl.classList.add('hidden');
 
         if (!files.length) {
-            setProgress(1, 1, 'Ready', 'Ready');
+            setProgress(1, 1, '', 'Ready');
             if (hintEl) {
                 hintEl.textContent = '';
             }
@@ -563,7 +540,7 @@
         }
 
         if (!('caches' in window)) {
-            setProgress(1, 1, 'Ready', 'Ready');
+            setProgress(1, 1, '', 'Ready');
             if (hintEl) {
                 hintEl.textContent = '';
             }
@@ -581,7 +558,7 @@
         }
 
         if (done === files.length) {
-            setProgress(files.length, files.length, 'Ready', 'Ready');
+            setProgress(files.length, files.length, '', 'Ready');
             if (hintEl) {
                 hintEl.textContent = '';
             }
@@ -616,7 +593,7 @@
             }
         }
 
-        setProgress(files.length, files.length, 'Ready', 'Ready');
+        setProgress(files.length, files.length, '', 'Ready');
         if (hintEl) {
             hintEl.textContent = '';
         }
