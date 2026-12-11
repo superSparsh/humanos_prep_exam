@@ -3,17 +3,21 @@
 @section('title', $quiz->title)
 
 @section('content')
+@php($isPractice = $isPractice ?? true)
 <div class="exam-top">
     <div class="exam-top-inner">
         <div>
-            <div class="exam-kicker">Live exam</div>
+            {{-- <div class="exam-kicker">Live exam</div> --}}
+            <div class="exam-kicker">Practice</div>
             <h1 class="exam-title">{{ $quiz->title }}</h1>
         </div>
         <div class="exam-meta">
             <div class="exam-chip">Q <strong>{{ $index }}</strong>/{{ $total }}</div>
             <div class="exam-chip">Answered <strong>{{ $answeredCount }}</strong></div>
             <div class="exam-chip">Review <strong>{{ $reviewCount }}</strong></div>
-            <div class="exam-timer" id="timer" data-expires="{{ optional($attempt->expires_at)->toIso8601String() }}">--:--</div>
+            {{-- Client: hide exam timer (kept for later) --}}
+            {{-- <div class="exam-timer" id="timer" data-expires="{{ optional($attempt->expires_at)->toIso8601String() }}">--:--</div> --}}
+            <div class="exam-timer" id="timer" data-expires="" hidden aria-hidden="true">--:--</div>
         </div>
     </div>
 </div>
@@ -60,13 +64,34 @@
 
         <div class="exam-options" id="options">
             @foreach($question->optionsMap() as $letter => $text)
-                <label class="exam-choice {{ optional($currentAnswer)->selected_option === $letter ? 'is-selected' : '' }}">
+                <label class="exam-choice {{ optional($currentAnswer)->selected_option === $letter ? 'is-selected' : '' }}" data-letter="{{ $letter }}">
                     <input type="radio" name="selected_option" value="{{ $letter }}"
                            @checked(optional($currentAnswer)->selected_option === $letter)>
                     <span class="exam-choice-key">{{ $letter }}</span>
                     <span class="exam-choice-text">{{ $text }}</span>
                 </label>
             @endforeach
+        </div>
+
+        <div class="exam-feedback {{ empty($feedback) ? 'hidden' : '' }}" id="answer-feedback" aria-live="polite">
+            <div class="exam-feedback-title" id="feedback-title">
+                @if(!empty($feedback))
+                    {{ $feedback['is_correct'] ? 'Correct' : 'Incorrect' }}
+                @endif
+            </div>
+            <p class="exam-feedback-body" id="feedback-rationale">
+                {{ $feedback['rationale'] ?? '' }}
+            </p>
+            <p class="exam-feedback-extra {{ empty($feedback['correct_rationale']) ? 'hidden' : '' }}" id="feedback-correct-rationale">
+                @if(!empty($feedback['correct_rationale']))
+                    Correct answer ({{ $feedback['correct_option'] }}): {{ $feedback['correct_rationale'] }}
+                @endif
+            </p>
+            <p class="exam-feedback-key {{ empty($feedback['key_point']) ? 'hidden' : '' }}" id="feedback-key-point">
+                @if(!empty($feedback['key_point']))
+                    <strong>Key point:</strong> {{ $feedback['key_point'] }}
+                @endif
+            </p>
         </div>
 
         <div class="exam-actions">
@@ -77,7 +102,8 @@
                 @if($index < $total)
                     <a class="exam-btn exam-btn-primary" href="{{ route('student.exams.take', ['attempt' => $attempt, 'q' => $index + 1]) }}">Next →</a>
                 @else
-                    <button type="button" class="exam-btn exam-btn-primary" id="open-submit-inline">Submit exam</button>
+                    {{-- <button type="button" class="exam-btn exam-btn-primary" id="open-submit-inline">Submit exam</button> --}}
+                    <button type="button" class="exam-btn exam-btn-primary" id="open-submit-inline">Finish practice</button>
                 @endif
             </div>
             <div class="exam-actions-right">
@@ -107,14 +133,16 @@
             <div class="exam-legend-row"><span class="q-pill">3</span> Not answered</div>
         </div>
 
-        <button type="button" class="exam-btn exam-btn-primary exam-side-submit" id="open-submit">Submit exam</button>
+        {{-- <button type="button" class="exam-btn exam-btn-primary exam-side-submit" id="open-submit">Submit exam</button> --}}
+        <button type="button" class="exam-btn exam-btn-primary exam-side-submit" id="open-submit">Finish practice</button>
     </aside>
 </div>
 
 <div class="exam-modal" id="submit-modal">
     <div class="exam-modal-card">
-        <h3>Submit exam?</h3>
-        <p style="color:var(--exam-muted);margin:0 0 14px;">Check unanswered and review items before submitting.</p>
+        {{-- <h3>Submit exam?</h3> --}}
+        <h3>Finish practice?</h3>
+        <p style="color:var(--exam-muted);margin:0 0 14px;">Review unanswered items, then finish to see your summary.</p>
         <ul style="margin:0;padding-left:18px;line-height:1.8;">
             <li>Answered: <strong>{{ $answeredCount }}</strong> / {{ $total }}</li>
             <li>Unanswered: <strong>{{ $total - $answeredCount }}</strong></li>
@@ -122,8 +150,8 @@
         </ul>
         <form method="POST" action="{{ route('student.exams.submit', $attempt) }}" style="display:flex;gap:8px;margin-top:18px;">
             @csrf
-            <button class="exam-btn exam-btn-primary" style="flex:1;">Submit now</button>
-            <button type="button" class="exam-btn" id="close-submit" style="flex:1;">Keep working</button>
+            <button class="exam-btn exam-btn-primary" style="flex:1;">Finish now</button>
+            <button type="button" class="exam-btn" id="close-submit" style="flex:1;">Keep practising</button>
         </form>
     </div>
 </div>
@@ -139,9 +167,9 @@
     const card = document.getElementById('question-card');
     const questionId = Number(card.dataset.questionId);
     const timer = document.getElementById('timer');
-    const expires = new Date(timer.dataset.expires);
     let marked = @json((bool) optional($currentAnswer)->marked_for_review);
     let selected = @json(optional($currentAnswer)->selected_option);
+    const initialFeedback = @json($feedback ?? null);
 
     async function save(payload) {
         const res = await fetch(answerUrl, {
@@ -163,12 +191,63 @@
         pill.classList.toggle('is-review', !!state.review);
     }
 
+    function paintOptionStates(feedback) {
+        document.querySelectorAll('#options .exam-choice').forEach((el) => {
+            el.classList.remove('is-correct', 'is-wrong');
+            const letter = el.dataset.letter;
+            if (!feedback || !feedback.selected_option) return;
+            if (letter === feedback.correct_option) el.classList.add('is-correct');
+            if (letter === feedback.selected_option && !feedback.is_correct) el.classList.add('is-wrong');
+        });
+    }
+
+    function showFeedback(feedback) {
+        const box = document.getElementById('answer-feedback');
+        const title = document.getElementById('feedback-title');
+        const rationale = document.getElementById('feedback-rationale');
+        const correctRationale = document.getElementById('feedback-correct-rationale');
+        const keyPoint = document.getElementById('feedback-key-point');
+        if (!box) return;
+
+        if (!feedback || !feedback.selected_option) {
+            box.classList.add('hidden');
+            paintOptionStates(null);
+            return;
+        }
+
+        box.classList.remove('hidden');
+        box.classList.toggle('is-ok', !!feedback.is_correct);
+        box.classList.toggle('is-bad', !feedback.is_correct);
+        title.textContent = feedback.is_correct ? 'Correct' : 'Incorrect';
+        rationale.textContent = feedback.rationale || '';
+
+        if (feedback.correct_rationale) {
+            correctRationale.classList.remove('hidden');
+            correctRationale.textContent = `Correct answer (${feedback.correct_option}): ${feedback.correct_rationale}`;
+        } else {
+            correctRationale.classList.add('hidden');
+            correctRationale.textContent = '';
+        }
+
+        if (feedback.key_point) {
+            keyPoint.classList.remove('hidden');
+            keyPoint.innerHTML = `<strong>Key point:</strong> ${feedback.key_point}`;
+        } else {
+            keyPoint.classList.add('hidden');
+            keyPoint.textContent = '';
+        }
+
+        paintOptionStates(feedback);
+    }
+
     document.querySelectorAll('#options input[type=radio]').forEach((input) => {
         input.addEventListener('change', async () => {
             selected = input.value;
             document.querySelectorAll('#options .exam-choice').forEach((el) => el.classList.remove('is-selected'));
             input.closest('.exam-choice').classList.add('is-selected');
-            refreshPill(await save({ selected_option: selected, marked_for_review: marked }));
+            const state = await save({ selected_option: selected, marked_for_review: marked });
+            refreshPill(state);
+            showFeedback(state);
         });
     });
 
@@ -176,7 +255,9 @@
         selected = null;
         document.querySelectorAll('#options input[type=radio]').forEach((el) => el.checked = false);
         document.querySelectorAll('#options .exam-choice').forEach((el) => el.classList.remove('is-selected'));
-        refreshPill(await save({ clear_answer: true, marked_for_review: marked }));
+        const state = await save({ clear_answer: true, marked_for_review: marked });
+        refreshPill(state);
+        showFeedback(null);
     });
 
     document.getElementById('mark-review').addEventListener('click', async () => {
@@ -192,23 +273,16 @@
     document.getElementById('open-submit-inline')?.addEventListener('click', openSubmit);
     document.getElementById('close-submit').addEventListener('click', () => modal.classList.remove('is-open'));
 
-    function tick() {
-        const diff = expires - new Date();
-        if (Number.isNaN(diff)) {
-            timer.textContent = '--:--';
-            return;
-        }
-        if (diff <= 0) {
-            timer.textContent = '00:00';
-            document.querySelector('#submit-modal form').submit();
-            return;
-        }
-        const m = Math.floor(diff / 60000);
-        const s = Math.floor((diff % 60000) / 1000);
-        timer.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-        setTimeout(tick, 250);
+    // Client: exam countdown disabled (kept for later)
+    // function tick() { ... auto-submit on expiry ... }
+    // tick();
+    if (timer) {
+        timer.textContent = '';
     }
-    tick();
+
+    if (initialFeedback) {
+        showFeedback(initialFeedback);
+    }
 
     const viewerRoot = document.getElementById('exam-3d');
     if (!viewerRoot || !packManifest) return;

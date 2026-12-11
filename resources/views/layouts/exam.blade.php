@@ -347,6 +347,50 @@
             letter-spacing: -0.01em;
             padding-top: 1px;
         }
+        .exam-choice.is-correct {
+            border-color: var(--exam-accent);
+            background: #e6f5f2;
+        }
+        .exam-choice.is-wrong {
+            border-color: #f1c0ba;
+            background: #fff7f6;
+        }
+        .exam-feedback {
+            margin-top: 14px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid var(--exam-line);
+            background: #f3f6fa;
+        }
+        .exam-feedback.hidden { display: none; }
+        .exam-feedback.is-ok {
+            border-color: rgba(26,127,114,0.35);
+            background: #e6f5f2;
+        }
+        .exam-feedback.is-bad {
+            border-color: #f1c0ba;
+            background: #fff7f6;
+        }
+        .exam-feedback-title {
+            font-size: 0.8125rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            margin-bottom: 6px;
+        }
+        .exam-feedback.is-ok .exam-feedback-title { color: var(--exam-accent); }
+        .exam-feedback.is-bad .exam-feedback-title { color: #b42318; }
+        .exam-feedback-body,
+        .exam-feedback-extra,
+        .exam-feedback-key {
+            margin: 0;
+            font-size: 0.8125rem;
+            line-height: 1.5;
+            color: var(--exam-ink);
+        }
+        .exam-feedback-extra,
+        .exam-feedback-key { margin-top: 8px; }
+        .exam-feedback-extra.hidden,
+        .exam-feedback-key.hidden { display: none; }
         .exam-actions {
             margin-top: 18px;
             padding-top: 14px;

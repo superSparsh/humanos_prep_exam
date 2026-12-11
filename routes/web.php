@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExamInviteController;
 use App\Http\Controllers\Student\ExamController;
+use App\Http\Controllers\Student\PracticeController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -65,6 +66,16 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::delete('assets/{asset}', [AnatomyAssetController::class, 'destroy'])->name('assets.destroy');
 
         Route::get('analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
+    });
+
+    Route::middleware('role:student,admin,professor')->prefix('practice')->name('student.practice.')->group(function () {
+        Route::get('/', [PracticeController::class, 'hub'])->name('hub');
+        Route::get('/cbme', [PracticeController::class, 'cbme'])->name('cbme');
+        Route::get('/cbme/{topicId}/prepare', [PracticeController::class, 'prepareCbme'])->name('cbme.prepare');
+        Route::post('/cbme/{topicId}/start', [PracticeController::class, 'startCbme'])->name('cbme.start');
+        Route::get('/regions', [PracticeController::class, 'regions'])->name('regions');
+        Route::get('/regions/{regionId}/prepare', [PracticeController::class, 'prepareRegion'])->name('regions.prepare');
+        Route::post('/regions/{regionId}/start', [PracticeController::class, 'startRegion'])->name('regions.start');
     });
 
     Route::middleware('role:student,admin,professor')->prefix('exams')->name('student.exams.')->group(function () {

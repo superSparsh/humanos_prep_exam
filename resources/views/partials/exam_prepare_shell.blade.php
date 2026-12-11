@@ -11,9 +11,10 @@
     $totalFiles = (int) ($packManifest['total_files'] ?? count($files));
     $totalBytes = (int) ($packManifest['total_size'] ?? 0);
     $questionsCount = $quiz->questions_count ?? $quiz->questions()->count();
-    $startAction = $mode === 'ready'
-        ? route('student.exams.take', ['attempt' => $attempt, 'q' => 1])
-        : route('student.exams.start', $quiz);
+    $startAction = $startAction
+        ?? ($mode === 'ready'
+            ? route('student.exams.take', ['attempt' => $attempt, 'q' => 1])
+            : route('student.exams.start', $quiz));
     // Student prepare UI: sync needs zid/url/version/size only — no filenames in the page.
     $studentPack = [
         'pack_version' => $packManifest['pack_version'] ?? null,
@@ -38,7 +39,8 @@
 
         <header class="prepare-hero">
             <div class="prepare-hero-copy">
-                <p class="prepare-kicker">Exam prep</p>
+                {{-- <p class="prepare-kicker">Exam prep</p> --}}
+                <p class="prepare-kicker">Practice prep</p>
                 <h1 class="prepare-title">{{ $quiz->title }}</h1>
                 @if(filled($quiz->description))
                     <p class="prepare-lede">{{ $quiz->description }}</p>
@@ -48,6 +50,8 @@
                         <span class="prepare-stat-value">{{ $questionsCount }}</span>
                         <span class="prepare-stat-label">Questions</span>
                     </div>
+                    {{-- Client: hide exam duration / pass mark (kept for later) --}}
+                    {{--
                     <div class="prepare-stat">
                         <span class="prepare-stat-value">{{ $quiz->duration_minutes }}</span>
                         <span class="prepare-stat-label">Minutes</span>
@@ -56,6 +60,7 @@
                         <span class="prepare-stat-value">{{ $quiz->pass_mark }}%</span>
                         <span class="prepare-stat-label">Pass mark</span>
                     </div>
+                    --}}
                 </div>
             </div>
 
@@ -99,8 +104,10 @@
                     <li class="prepare-step" id="step-begin">
                         <span class="prepare-step-num">3</span>
                         <div>
-                            <strong>Start the exam</strong>
-                            <p>Your timer begins after you tap Start exam.</p>
+                            {{-- <strong>Start the exam</strong> --}}
+                            {{-- <p>Your timer begins after you tap Start exam.</p> --}}
+                            <strong>Start practice</strong>
+                            <p>Open the questions when loading finishes. No timer.</p>
                         </div>
                     </li>
                 </ol>
@@ -126,6 +133,7 @@
                         <button type="submit" class="btn-primary prepare-cta" id="start-btn" disabled>
                             Please wait…
                         </button>
+                        {{-- Label becomes "Start practice" via JS unlockStart --}}
                     </form>
                 @endif
 
@@ -563,7 +571,7 @@
 
         if (missingModels) {
             setProgress(0, 1, '', 'Error');
-            unlockStart(mode === 'ready' ? 'Continue' : 'Start exam');
+            unlockStart(mode === 'ready' ? 'Continue' : 'Start practice');
             return;
         }
 
@@ -572,7 +580,7 @@
             if (hintEl) {
                 hintEl.textContent = '';
             }
-            unlockStart(mode === 'ready' ? 'Continue' : 'Start exam');
+            unlockStart(mode === 'ready' ? 'Continue' : 'Start practice');
             return;
         }
 
@@ -595,7 +603,7 @@
                 hintEl.textContent = '';
             }
             setSteps({ ready: true });
-            unlockStart(mode === 'ready' ? 'Continue' : 'Start exam');
+            unlockStart(mode === 'ready' ? 'Continue' : 'Start practice');
             return;
         }
 
@@ -629,7 +637,7 @@
         if (hintEl) {
             hintEl.textContent = '';
         }
-        unlockStart(mode === 'ready' ? 'Continue' : 'Start exam');
+        unlockStart(mode === 'ready' ? 'Continue' : 'Start practice');
     }
 
     clearBtn?.addEventListener('click', () => {

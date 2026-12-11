@@ -100,12 +100,17 @@ class ExamController extends Controller
             return redirect()->route('student.exams.result', $attempt);
         }
 
+        // Client: remove exam timer feel — keep commented for later.
         // Arm the timer on first entry to the live exam (after prepare / invite ready sync).
-        if ($attempt->expires_at === null) {
-            $attempt->update([
-                'expires_at' => now()->addMinutes(max(1, (int) $attempt->quiz->duration_minutes)),
-                'started_at' => $attempt->started_at ?? now(),
-            ]);
+        // if ($attempt->expires_at === null && $attempt->platform !== 'web-practice') {
+        //     $attempt->update([
+        //         'expires_at' => now()->addMinutes(max(1, (int) $attempt->quiz->duration_minutes)),
+        //         'started_at' => $attempt->started_at ?? now(),
+        //     ]);
+        //     $attempt->refresh();
+        // }
+        if ($attempt->started_at === null) {
+            $attempt->update(['started_at' => now()]);
             $attempt->refresh();
         }
 
@@ -145,6 +150,8 @@ class ExamController extends Controller
             ->unique()
             ->values();
 
+        $isPractice = ($attempt->platform === 'web-practice') || true; // practice feel for all web takes
+
         return view('student.exams.take', [
             'attempt' => $attempt,
             'quiz' => $attempt->quiz,
@@ -158,7 +165,29 @@ class ExamController extends Controller
             'reviewCount' => $reviewCount,
             'packManifest' => $this->anatomyAssets->buildPackManifest($packZids),
             'highlightColour' => (string) Settings::get('highlight_colour', '#E85D04'),
+            'isPractice' => $isPractice,
+            'feedback' => $this->feedbackPayload($question, $currentAnswer),
         ]);
+    }
+
+    private function feedbackPayload(Question $question, $currentAnswer): ?array
+    {
+        if (! $currentAnswer || ! filled($currentAnswer->selected_option)) {
+            return null;
+        }
+
+        $selected = strtoupper((string) $currentAnswer->selected_option);
+        $correct = strtoupper((string) $question->correct_option);
+
+        return [
+            'selected_option' => $selected,
+            'correct_option' => $correct,
+            'is_correct' => $selected === $correct,
+            'rationale' => $question->rationaleFor($selected),
+            'correct_rationale' => $selected === $correct ? null : $question->rationaleFor($correct),
+            'key_point' => $question->key_point,
+            'options' => $question->optionsMap(),
+        ];
     }
 
     public function answer(Request $request, QuizAttempt $attempt)
@@ -192,11 +221,21 @@ class ExamController extends Controller
             $request->exists('marked_for_review') ? (bool) $data['marked_for_review'] : null,
         );
 
+        $selected = $answer->selected_option ? strtoupper((string) $answer->selected_option) : null;
+        $correct = strtoupper((string) $question->correct_option);
+
         return response()->json([
             'ok' => true,
             'answered' => filled($answer->selected_option),
             'review' => (bool) $answer->marked_for_review,
             'selected_option' => $answer->selected_option,
+            // Point 2: immediate feedback after answering
+            'is_correct' => $selected !== null ? $selected === $correct : null,
+            'correct_option' => $correct,
+            'rationale' => $selected ? $question->rationaleFor($selected) : null,
+            'correct_rationale' => ($selected && $selected !== $correct) ? $question->rationaleFor($correct) : null,
+            'key_point' => $question->key_point,
+            'options' => $question->optionsMap(),
         ]);
     }
 

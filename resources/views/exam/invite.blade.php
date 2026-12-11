@@ -14,11 +14,12 @@
             One-time exam link
         </div>
         <h1 class="mt-3 font-display text-xl leading-snug tracking-tight sm:text-2xl">{{ $quiz->title }}</h1>
-        <p class="mt-3 text-sm leading-relaxed text-ink-soft">{{ $quiz->description ?: 'Timed exam. This link can be used only once.' }}</p>
+        <p class="mt-3 text-sm leading-relaxed text-ink-soft">{{ $quiz->description ?: 'Practice link. This link can be used only once.' }}</p>
 
         <div class="mt-5 flex flex-wrap gap-2 text-sm">
-            <span class="badge badge-muted">{{ $quiz->duration_minutes }} minutes</span>
-            <span class="badge badge-muted">Pass {{ $quiz->pass_mark }}%</span>
+            {{-- Client: hide duration / pass mark --}}
+            {{-- <span class="badge badge-muted">{{ $quiz->duration_minutes }} minutes</span> --}}
+            {{-- <span class="badge badge-muted">Pass {{ $quiz->pass_mark }}%</span> --}}
             <span class="badge badge-muted">{{ $quiz->questions()->count() }} questions</span>
         </div>
 

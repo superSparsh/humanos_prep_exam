@@ -8,6 +8,7 @@ use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\QuizAttemptAnswer;
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -65,7 +66,9 @@ class QuizAttemptService
             'user_id' => $user->id,
             'status' => 'in_progress',
             'started_at' => now(),
-            'expires_at' => now()->addMinutes($quiz->duration_minutes),
+            // Client: hide exam duration — keep commented for later
+            // 'expires_at' => now()->addMinutes($quiz->duration_minutes),
+            'expires_at' => null,
             'platform' => $platform,
             'score_total' => count($questionIds),
             'question_order' => $questionIds,
@@ -75,18 +78,83 @@ class QuizAttemptService
 
     public function orderedQuestions(QuizAttempt $attempt): Collection
     {
-        $quiz = $attempt->quiz()->with('questions')->first();
-        $map = $quiz->questions->keyBy('id');
         $order = $attempt->question_order;
 
         if (! is_array($order) || count($order) === 0) {
+            $quiz = $attempt->quiz()->with('questions')->first();
+
             return $quiz->questions->values();
         }
+
+        // Load by id so practice attempts can include questions outside the quiz pivot.
+        $map = Question::query()->whereIn('id', $order)->get()->keyBy('id');
 
         return collect($order)
             ->map(fn ($id) => $map->get($id))
             ->filter()
             ->values();
+    }
+
+    /**
+     * Practice session by CBME topic or anatomy region (no timer).
+     *
+     * @param  'cbme'|'region'  $mode
+     */
+    public function startPractice(User $user, string $mode, string $key, string $platform = 'web-practice'): QuizAttempt
+    {
+        $query = Question::query();
+
+        if (Settings::get('release_channel', 'development') === 'production') {
+            $query->whereIn('review_status', ['Approved', 'Approved with edits']);
+        }
+
+        if ($mode === 'cbme') {
+            $query->where('topic_id', $key)->orderBy('cbme_order');
+        } elseif ($mode === 'region') {
+            $query->where('region_id', $key)->orderBy('region_order');
+        } else {
+            throw ValidationException::withMessages(['mode' => 'Unknown practice mode.']);
+        }
+
+        $questionIds = $query->pluck('id')->all();
+        if ($questionIds === []) {
+            throw ValidationException::withMessages(['practice' => 'No questions available for this selection.']);
+        }
+
+        $quiz = Quiz::query()->where('is_published', true)->orderBy('id')->first()
+            ?? Quiz::query()->orderBy('id')->first();
+
+        if (! $quiz) {
+            throw ValidationException::withMessages(['practice' => 'No practice quiz container is configured.']);
+        }
+
+        $open = QuizAttempt::query()
+            ->where('quiz_id', $quiz->id)
+            ->where('user_id', $user->id)
+            ->where('status', 'in_progress')
+            ->where('platform', $platform)
+            ->latest('id')
+            ->first();
+
+        if ($open && $open->isOpen() && ($open->question_order ?? []) === $questionIds) {
+            return $open;
+        }
+
+        if ($open && $open->isOpen()) {
+            $this->finalize($open, expire: true);
+        }
+
+        return QuizAttempt::query()->create([
+            'quiz_id' => $quiz->id,
+            'user_id' => $user->id,
+            'status' => 'in_progress',
+            'started_at' => now(),
+            // Client: no exam duration for practice
+            'expires_at' => null,
+            'platform' => $platform,
+            'score_total' => count($questionIds),
+            'question_order' => $questionIds,
+        ]);
     }
 
     public function saveAnswer(
@@ -180,6 +248,7 @@ class QuizAttemptService
                 'score_correct' => $correct,
                 'score_total' => $total,
                 'score_percent' => $percent,
+                // Client: pass mark framing hidden in UI; value still stored for later
                 'passed' => $percent >= $quiz->pass_mark,
             ]);
 

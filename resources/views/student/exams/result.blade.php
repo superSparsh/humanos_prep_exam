@@ -20,10 +20,15 @@
             <div class="font-display text-2xl font-semibold tracking-tight tabular-nums">{{ $attempt->score_correct }}/{{ $attempt->score_total }}</div>
         </div>
         <div>
+            {{-- Client: hide pass/fail exam framing (kept for later) --}}
+            {{--
             <div class="text-sm font-semibold capitalize tracking-tight text-ink-soft">Result</div>
             <div class="mt-2">
                 <span class="badge {{ $attempt->passed ? 'badge-ok' : 'badge-bad' }}">{{ $attempt->passed ? 'Passed' : 'Not passed' }}</span>
             </div>
+            --}}
+            <div class="text-sm font-semibold capitalize tracking-tight text-ink-soft">Accuracy</div>
+            <div class="mt-2 font-semibold tabular-nums">{{ $attempt->score_correct }}/{{ $attempt->score_total }} correct</div>
         </div>
         <div>
             <div class="text-sm font-semibold capitalize tracking-tight text-ink-soft">Status</div>

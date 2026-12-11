@@ -36,7 +36,9 @@
                 <td>{{ $attempt->score_percent }}%</td>
                 <td>
                     @if(in_array($attempt->status, ['submitted','expired']))
-                        <span class="badge {{ $attempt->passed ? 'badge-ok' : 'badge-bad' }}">{{ $attempt->passed ? 'Pass' : 'Fail' }}</span>
+                        {{-- Client: hide Pass/Fail framing — show score context instead --}}
+                        {{-- <span class="badge {{ $attempt->passed ? 'badge-ok' : 'badge-bad' }}">{{ $attempt->passed ? 'Pass' : 'Fail' }}</span> --}}
+                        <span class="badge badge-muted">{{ $attempt->score_correct }}/{{ $attempt->score_total }}</span>
                     @else
                         <span class="badge badge-warn">In Progress</span>
                     @endif
