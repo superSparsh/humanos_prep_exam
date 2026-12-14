@@ -56,7 +56,7 @@
                 <div class="exam-viewer-empty" id="anatomy-missing" hidden>
                     Model not available for this question yet.
                 </div>
-                <div class="exam-viewer-hint">Drag to rotate · Scroll to zoom</div>
+                <div class="exam-viewer-hint">Drag to rotate · Move to shift · Scroll to zoom</div>
             </div>
         @endif
 

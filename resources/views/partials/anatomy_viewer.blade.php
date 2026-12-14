@@ -46,12 +46,15 @@
                 data-camera-view="{{ $cameraView }}"
                 data-highlight="{{ $highlightColour }}"
                 data-allow-rotate="{{ ($allowRotate ?? true) ? '1' : '0' }}"
+                data-src="{{ $src }}"
                 data-packs='@json($contextPacks)'
                 style="width:100%;height:100%;min-height:280px;"
             ></div>
             @if($showHint)
                 <div class="anatomy-viewer-hint">
                     <span>Drag to rotate</span>
+                    <span class="anatomy-viewer-hint-dot" aria-hidden="true"></span>
+                    <span>Move to shift</span>
                     <span class="anatomy-viewer-hint-dot" aria-hidden="true"></span>
                     <span>Scroll to zoom</span>
                 </div>
@@ -71,6 +74,8 @@
             @if($showHint)
                 <div class="anatomy-viewer-hint">
                     <span>Drag to rotate</span>
+                    <span class="anatomy-viewer-hint-dot" aria-hidden="true"></span>
+                    <span>Move to shift</span>
                     <span class="anatomy-viewer-hint-dot" aria-hidden="true"></span>
                     <span>Scroll to zoom</span>
                 </div>

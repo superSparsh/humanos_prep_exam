@@ -56,13 +56,58 @@ function paintHighlight(mesh, colour) {
         if (cloned.color) cloned.color = new THREE.Color(colour);
         if (cloned.emissive) {
             cloned.emissive = new THREE.Color(colour);
-            cloned.emissiveIntensity = 0.35;
+            cloned.emissiveIntensity = 0.9;
         }
+        cloned.depthTest = false;
+        cloned.depthWrite = false;
         cloned.needsUpdate = true;
         mesh.userData.highlighted = true;
         return cloned;
     });
     mesh.material = Array.isArray(mesh.material) ? next : next[0];
+    mesh.renderOrder = 8;
+    if (mesh.geometry) {
+        const edges = new THREE.EdgesGeometry(mesh.geometry, 18);
+        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({
+            color: colour,
+            depthTest: false,
+            transparent: true,
+            opacity: 1,
+        }));
+        line.renderOrder = 9;
+        mesh.add(line);
+    }
+}
+
+function addHighlightMarker(root, colour) {
+    const highlighted = [];
+    root.traverse((obj) => {
+        if (obj.isMesh && obj.userData.highlighted) highlighted.push(obj);
+    });
+    if (!highlighted.length) return;
+    const box = highlighted.reduce((acc, mesh) => acc.expandByObject(mesh), new THREE.Box3());
+    if (box.isEmpty()) return;
+    const full = visibleBox(root);
+    const fullSize = full.getSize(new THREE.Vector3()).length();
+    const size = box.getSize(new THREE.Vector3());
+    const meshSpan = size.length();
+    if (meshSpan > fullSize * 0.12) return;
+    const center = box.getCenter(new THREE.Vector3());
+    const radius = Math.max(meshSpan * 1.15, fullSize * 0.028);
+    const marker = new THREE.Mesh(
+        new THREE.SphereGeometry(radius, 18, 14),
+        new THREE.MeshBasicMaterial({
+            color: colour,
+            transparent: true,
+            opacity: 0.32,
+            depthTest: false,
+            depthWrite: false,
+        }),
+    );
+    marker.position.copy(root.worldToLocal(center.clone()));
+    marker.renderOrder = 7;
+    marker.userData.highlightMarker = true;
+    root.add(marker);
 }
 
 function makeLoader() {
@@ -75,7 +120,12 @@ function makeLoader() {
 
 async function loadGltf(loader, url) {
     if (!url) return null;
-    return loader.loadAsync(url);
+    try {
+        return await loader.loadAsync(url);
+    } catch (err) {
+        console.error(err);
+        return null;
+    }
 }
 
 function visibleBox(root) {
@@ -149,11 +199,54 @@ export async function mountAnatomyContext(container, options = {}) {
     const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = true;
     controls.dampingFactor = 0.14;
-    controls.enablePan = false;
+    controls.enablePan = true;
+    controls.screenSpacePanning = true;
+    controls.panSpeed = 1.15;
     controls.enableRotate = allowRotate;
     controls.zoomSpeed = 2.8;
     controls.rotateSpeed = 1.05;
     controls.enableZoom = false;
+    controls.mouseButtons = {
+        LEFT: allowRotate ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN,
+        MIDDLE: THREE.MOUSE.PAN,
+        RIGHT: THREE.MOUSE.PAN,
+    };
+    canvas.style.touchAction = 'none';
+    canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+    container.style.position = 'relative';
+
+    let moveMode = !allowRotate;
+    const tools = document.createElement('div');
+    tools.style.cssText = 'position:absolute;top:10px;right:10px;z-index:3;display:flex;gap:6px;';
+    const makeTool = (label) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.style.cssText = 'border:0;border-radius:999px;padding:5px 10px;font:600 12px/1.2 sans-serif;cursor:pointer;background:rgba(15,28,40,0.78);color:#d7e2ec;';
+        return button;
+    };
+    const rotateBtn = makeTool('Rotate');
+    const moveBtn = makeTool('Move');
+    if (allowRotate) tools.appendChild(rotateBtn);
+    tools.appendChild(moveBtn);
+    container.appendChild(tools);
+
+    function syncTools() {
+        rotateBtn.style.background = moveMode ? 'rgba(15,28,40,0.78)' : '#E85D04';
+        rotateBtn.style.color = moveMode ? '#d7e2ec' : '#fff';
+        moveBtn.style.background = moveMode ? '#E85D04' : 'rgba(15,28,40,0.78)';
+        moveBtn.style.color = moveMode ? '#fff' : '#d7e2ec';
+        controls.enableRotate = allowRotate && !moveMode;
+    }
+    rotateBtn.addEventListener('click', () => {
+        moveMode = false;
+        syncTools();
+    });
+    moveBtn.addEventListener('click', () => {
+        moveMode = true;
+        syncTools();
+    });
+    syncTools();
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.78));
     const key = new THREE.DirectionalLight(0xffffff, 0.9);
@@ -239,7 +332,20 @@ export async function mountAnatomyContext(container, options = {}) {
         }
     }
 
+    addHighlightMarker(root, highlight);
     container.dataset.sceneChildren = String(root.children.length);
+
+    if (!root.children.length && options.fallbackUrl) {
+        const fallback = await loadGltf(loader, options.fallbackUrl);
+        if (fallback) root.add(fallback.scene);
+    }
+
+    if (!root.children.length) {
+        const note = document.createElement('div');
+        note.textContent = '3D model could not be loaded.';
+        note.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#d7e2ec;font:14px sans-serif;padding:16px;text-align:center;';
+        container.appendChild(note);
+    }
 
     function resize() {
         const width = container.clientWidth || 320;
@@ -295,6 +401,46 @@ export async function mountAnatomyContext(container, options = {}) {
         pinchDistance = camera.position.distanceTo(controls.target);
         userMoved = true;
     }, { passive: true });
+    function panBy(dx, dy) {
+        const distance = camera.position.distanceTo(controls.target);
+        const height = container.clientHeight || 320;
+        const factor = (2 * distance * Math.tan((camera.fov * Math.PI / 180) / 2)) / Math.max(height, 1);
+        const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+        const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+        const offset = right.multiplyScalar(-dx * factor).add(up.multiplyScalar(dy * factor));
+        camera.position.add(offset);
+        controls.target.add(offset);
+        controls.update();
+    }
+
+    let panning = false;
+    let panX = 0;
+    let panY = 0;
+    canvas.addEventListener('pointerdown', (event) => {
+        const wantsPan = event.button === 1 || event.button === 2 || event.shiftKey || moveMode;
+        if (!wantsPan || event.pointerType === 'touch' && event.isPrimary === false) return;
+        if (event.pointerType === 'touch' && !moveMode && event.button === 0 && !event.shiftKey) return;
+        panning = true;
+        panX = event.clientX;
+        panY = event.clientY;
+        controls.enabled = false;
+        userMoved = true;
+        canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+        if (!panning) return;
+        panBy(event.clientX - panX, event.clientY - panY);
+        panX = event.clientX;
+        panY = event.clientY;
+    });
+    const endPan = () => {
+        panning = false;
+        controls.enabled = true;
+    };
+    canvas.addEventListener('pointerup', endPan);
+    canvas.addEventListener('pointercancel', endPan);
+
+    let lastMid = null;
     canvas.addEventListener('touchmove', (event) => {
         if (event.touches.length !== 2 || pinchStart <= 0) return;
         event.preventDefault();
@@ -303,7 +449,16 @@ export async function mountAnatomyContext(container, options = {}) {
             event.touches[0].clientY - event.touches[1].clientY,
         );
         dollyTo(pinchDistance * (pinchStart / Math.max(now, 1)));
+        const mid = {
+            x: (event.touches[0].clientX + event.touches[1].clientX) / 2,
+            y: (event.touches[0].clientY + event.touches[1].clientY) / 2,
+        };
+        if (lastMid) panBy(mid.x - lastMid.x, mid.y - lastMid.y);
+        lastMid = mid;
     }, { passive: false });
+    canvas.addEventListener('touchend', () => {
+        lastMid = null;
+    });
 
     resize();
     frameFullSkeleton();
@@ -322,10 +477,18 @@ export async function mountAnatomyContext(container, options = {}) {
 
     const observer = new ResizeObserver(() => resize());
     observer.observe(container);
+    const visibility = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && !userMoved) {
+            resize();
+            frameFullSkeleton();
+        }
+    });
+    visibility.observe(container);
 
     container._anatomyCleanup = () => {
         cancelAnimationFrame(frame);
         observer.disconnect();
+        visibility.disconnect();
         controls.removeEventListener('start', markMoved);
         renderer.dispose();
     };
@@ -352,6 +515,7 @@ export async function mountAllContextViewers(root = document) {
             highlight: node.dataset.highlight || '#E85D04',
             cameraView: node.dataset.cameraView || 'ANT',
             allowRotate: node.dataset.allowRotate !== '0',
+            fallbackUrl: node.dataset.src || '',
         });
     }
 }
