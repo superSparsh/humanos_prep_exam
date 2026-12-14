@@ -25,9 +25,44 @@ class AttemptController extends Controller
                 'status' => $attempt->status,
                 'started_at' => $attempt->started_at,
                 'expires_at' => $attempt->expires_at,
+                // Practice: no countdown. Keep remaining_seconds for older clients.
                 'remaining_seconds' => $attempt->expires_at
                     ? max(0, $attempt->expires_at->getTimestamp() - now()->getTimestamp())
                     : null,
+                'quiz' => $attempt->load('quiz')->quiz,
+            ],
+        ]);
+    }
+
+    public function startPracticeCbme(Request $request, string $topicId)
+    {
+        $attempt = $this->attempts->startPractice($request->user(), 'cbme', $topicId, 'mobile-practice');
+
+        return response()->json([
+            'data' => [
+                'id' => $attempt->id,
+                'quiz_id' => $attempt->quiz_id,
+                'status' => $attempt->status,
+                'started_at' => $attempt->started_at,
+                'expires_at' => $attempt->expires_at,
+                'remaining_seconds' => null,
+                'quiz' => $attempt->load('quiz')->quiz,
+            ],
+        ]);
+    }
+
+    public function startPracticeRegion(Request $request, string $regionId)
+    {
+        $attempt = $this->attempts->startPractice($request->user(), 'region', $regionId, 'mobile-practice');
+
+        return response()->json([
+            'data' => [
+                'id' => $attempt->id,
+                'quiz_id' => $attempt->quiz_id,
+                'status' => $attempt->status,
+                'started_at' => $attempt->started_at,
+                'expires_at' => $attempt->expires_at,
+                'remaining_seconds' => null,
                 'quiz' => $attempt->load('quiz')->quiz,
             ],
         ]);
@@ -68,6 +103,9 @@ class AttemptController extends Controller
             $request->exists('marked_for_review') ? (bool) $data['marked_for_review'] : null,
         );
 
+        $selected = $answer->selected_option ? strtoupper((string) $answer->selected_option) : null;
+        $correct = strtoupper((string) $question->correct_option);
+
         return response()->json([
             'data' => [
                 'question_id' => $answer->question_id,
@@ -75,6 +113,12 @@ class AttemptController extends Controller
                 'marked_for_review' => (bool) $answer->marked_for_review,
                 'time_taken_seconds' => $answer->time_taken_seconds,
                 'answered' => filled($answer->selected_option),
+                // Point 2: immediate feedback after answering
+                'is_correct' => $selected !== null ? $selected === $correct : null,
+                'correct_option' => $correct,
+                'rationale' => $selected ? $question->rationaleFor($selected) : null,
+                'correct_rationale' => ($selected && $selected !== $correct) ? $question->rationaleFor($correct) : null,
+                'key_point' => $question->key_point,
             ],
         ]);
     }

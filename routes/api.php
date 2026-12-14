@@ -28,6 +28,8 @@ Route::middleware(['auth:sanctum', 'active', 'role:student'])->group(function ()
     Route::get('/attempts/{attempt}/result', [StudentController::class, 'result']);
 
     Route::post('/quizzes/{quiz}/attempts', [AttemptController::class, 'start']);
+    Route::post('/practice/cbme/{topicId}/attempts', [AttemptController::class, 'startPracticeCbme']);
+    Route::post('/practice/regions/{regionId}/attempts', [AttemptController::class, 'startPracticeRegion']);
     Route::post('/attempts/{attempt}/answer', [AttemptController::class, 'answer']);
     Route::post('/attempts/{attempt}/submit', [AttemptController::class, 'submit']);
     Route::post('/answers/sync', [AttemptController::class, 'syncLogs']);

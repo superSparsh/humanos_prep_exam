@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
+use App\Models\Region;
+use App\Models\Topic;
 use App\Services\AnatomyAssetService;
 use App\Services\QuizAttemptService;
 use App\Support\Settings;
@@ -120,14 +123,27 @@ class StudentController extends Controller
         return response()->json([
             'data' => [
                 'attempt' => $this->attemptDetail($attempt),
-                'quiz' => $this->quizPayload($attempt->quiz()->withCount('questions')->first()),
+                'quiz' => $this->quizPayloadForAttempt($attempt),
                 'questions' => $questions->map(fn ($q) => $this->questionPayload($q))->values(),
-                'answers' => $answers->map(fn ($a) => [
-                    'question_id' => $a->question_id,
-                    'selected_option' => $a->selected_option,
-                    'marked_for_review' => (bool) $a->marked_for_review,
-                    'time_taken_seconds' => $a->time_taken_seconds,
-                ])->values(),
+                'answers' => $answers->map(function ($a) use ($questions) {
+                    $question = $questions->firstWhere('id', $a->question_id);
+                    $selected = $a->selected_option ? strtoupper((string) $a->selected_option) : null;
+                    $correct = $question ? strtoupper((string) $question->correct_option) : null;
+
+                    return [
+                        'question_id' => $a->question_id,
+                        'selected_option' => $a->selected_option,
+                        'marked_for_review' => (bool) $a->marked_for_review,
+                        'time_taken_seconds' => $a->time_taken_seconds,
+                        'is_correct' => ($selected !== null && $correct !== null) ? $selected === $correct : null,
+                        'correct_option' => $selected !== null ? $correct : null,
+                        'rationale' => ($selected && $question) ? $question->rationaleFor($selected) : null,
+                        'correct_rationale' => ($selected && $correct && $selected !== $correct && $question)
+                            ? $question->rationaleFor($correct)
+                            : null,
+                        'key_point' => $selected ? $question?->key_point : null,
+                    ];
+                })->values(),
                 'pack_manifest' => $this->anatomyAssets->buildPackManifest($packZids),
                 'highlight_colour' => Settings::get('highlight_colour', '#E85D04'),
             ],
@@ -186,6 +202,63 @@ class StudentController extends Controller
         ]);
     }
 
+    private function quizPayloadForAttempt(QuizAttempt $attempt): array
+    {
+        $quiz = $attempt->quiz()->withCount('questions')->first();
+        $payload = $this->quizPayload($quiz);
+        $title = $this->practiceTitle($attempt);
+        if ($title !== null) {
+            $payload['title'] = $title;
+            $order = $attempt->question_order;
+            if (is_array($order) && count($order) > 0) {
+                $payload['questions_count'] = count($order);
+            }
+        }
+
+        return $payload;
+    }
+
+    private function practiceTitle(QuizAttempt $attempt): ?string
+    {
+        $platform = (string) $attempt->platform;
+        $token = (string) ($attempt->invite_token ?? '');
+        $isPractice = str_contains($platform, 'practice') || str_starts_with($token, 'practice:');
+        if (! $isPractice) {
+            return null;
+        }
+
+        if (str_starts_with($token, 'practice:')) {
+            $parts = explode(':', $token, 3);
+            $mode = $parts[1] ?? '';
+            $key = $parts[2] ?? '';
+            if ($mode === 'cbme' && $key !== '') {
+                return Topic::query()->where('topic_id', $key)->value('name') ?: $key;
+            }
+            if ($mode === 'region' && $key !== '') {
+                return Region::query()->where('region_id', $key)->value('name') ?: $key;
+            }
+        }
+
+        $firstId = is_array($attempt->question_order) ? ($attempt->question_order[0] ?? null) : null;
+        if (! $firstId) {
+            return null;
+        }
+        $question = Question::query()->find($firstId);
+        if (! $question) {
+            return null;
+        }
+        if ($question->topic_id) {
+            return Topic::query()->where('topic_id', $question->topic_id)->value('name')
+                ?: (string) $question->topic_id;
+        }
+        if ($question->region_id) {
+            return Region::query()->where('region_id', $question->region_id)->value('name')
+                ?: (string) $question->region_id;
+        }
+
+        return null;
+    }
+
     private function quizPayload(Quiz $quiz): array
     {
         return [
@@ -207,7 +280,7 @@ class StudentController extends Controller
         return [
             'id' => $attempt->id,
             'quiz_id' => $attempt->quiz_id,
-            'quiz_title' => $attempt->quiz?->title,
+            'quiz_title' => $this->practiceTitle($attempt) ?? $attempt->quiz?->title,
             'status' => $attempt->status,
             'status_label' => $attempt->statusLabel(),
             'started_at' => $attempt->started_at,

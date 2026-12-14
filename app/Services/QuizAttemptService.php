@@ -154,6 +154,7 @@ class QuizAttemptService
             'platform' => $platform,
             'score_total' => count($questionIds),
             'question_order' => $questionIds,
+            'invite_token' => 'practice:'.$mode.':'.$key,
         ]);
     }
 
@@ -238,7 +239,10 @@ class QuizAttemptService
             }
 
             $quiz = $attempt->quiz()->with('questions')->first();
-            $total = $quiz->questions->count();
+            $order = $attempt->question_order;
+            $total = is_array($order) && count($order) > 0
+                ? count($order)
+                : $quiz->questions->count();
             $correct = $attempt->answers()->where('is_correct', true)->count();
             $percent = $total > 0 ? round(($correct / $total) * 100, 2) : 0;
 

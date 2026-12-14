@@ -12,6 +12,7 @@ use App\Models\Topic;
 use App\Services\AnatomyAssetService;
 use App\Support\Settings;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class ContentController extends Controller
@@ -34,12 +35,91 @@ class ContentController extends Controller
 
     public function regions()
     {
-        return Region::query()->where('is_active', true)->orderBy('sort_order')->get();
+        $counts = $this->questionBaseQuery()
+            ->select('region_id', DB::raw('count(*) as questions_count'))
+            ->whereNotNull('region_id')
+            ->where('region_id', '!=', '')
+            ->groupBy('region_id')
+            ->pluck('questions_count', 'region_id');
+
+        $rows = Region::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get()
+            ->map(fn (Region $region) => [
+                'id' => $region->id,
+                'region_id' => $region->region_id,
+                'name' => $region->name,
+                'sort_order' => $region->sort_order,
+                'questions_count' => (int) ($counts[$region->region_id] ?? 0),
+            ])
+            ->filter(fn (array $row) => $row['questions_count'] > 0)
+            ->values();
+
+        foreach ($counts as $regionId => $count) {
+            if ($rows->contains(fn (array $row) => $row['region_id'] === $regionId)) {
+                continue;
+            }
+            $rows->push([
+                'id' => null,
+                'region_id' => $regionId,
+                'name' => $regionId,
+                'sort_order' => 999,
+                'questions_count' => (int) $count,
+            ]);
+        }
+
+        return response()->json(['data' => $rows->values()]);
     }
 
     public function topics()
     {
-        return Topic::query()->where('is_active', true)->orderBy('sort_order')->get();
+        $counts = $this->questionBaseQuery()
+            ->select('topic_id', DB::raw('count(*) as questions_count'))
+            ->whereNotNull('topic_id')
+            ->where('topic_id', '!=', '')
+            ->groupBy('topic_id')
+            ->pluck('questions_count', 'topic_id');
+
+        $rows = Topic::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get()
+            ->map(fn (Topic $topic) => [
+                'id' => $topic->id,
+                'topic_id' => $topic->topic_id,
+                'name' => $topic->name,
+                'region_id' => $topic->region_id,
+                'sort_order' => $topic->sort_order,
+                'questions_count' => (int) ($counts[$topic->topic_id] ?? 0),
+            ])
+            ->filter(fn (array $row) => $row['questions_count'] > 0)
+            ->values();
+
+        foreach ($counts as $topicId => $count) {
+            if ($rows->contains(fn (array $row) => $row['topic_id'] === $topicId)) {
+                continue;
+            }
+            $rows->push([
+                'id' => null,
+                'topic_id' => $topicId,
+                'name' => $topicId,
+                'region_id' => null,
+                'sort_order' => 999,
+                'questions_count' => (int) $count,
+            ]);
+        }
+
+        return response()->json(['data' => $rows->values()]);
+    }
+
+    private function questionBaseQuery()
+    {
+        return Question::query()
+            ->when(
+                Settings::get('release_channel', 'development') === 'production',
+                fn ($q) => $q->whereIn('review_status', ['Approved', 'Approved with edits'])
+            );
     }
 
     public function questions(Request $request)
