@@ -8,6 +8,7 @@ use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -17,6 +18,7 @@ class AnatomyAssetRemotePackTest extends TestCase
 
     public function test_pack_manifest_returns_cdn_urls_for_remote_assets(): void
     {
+        Storage::fake('local');
         $this->seedCdnBase('https://cdn.example.com/anatomy');
 
         Question::query()->create([

@@ -8,6 +8,7 @@ use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -51,6 +52,7 @@ class AnatomyAssetSyncFromQuestionsTest extends TestCase
 
     public function test_pack_manifest_includes_pack_version_for_offline_cache(): void
     {
+        Storage::fake('local');
         $this->seedCdnBase('https://cdn.example.com/anatomy');
 
         Question::query()->create([

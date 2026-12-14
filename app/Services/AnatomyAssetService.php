@@ -170,8 +170,46 @@ class AnatomyAssetService
 
     public function ensureContextPacks(): void
     {
+        $publicMode = $this->contextPacksUsePublicUrls();
+
         foreach ($this->contextPackFiles() as $zid => $path) {
-            if (! Storage::disk('local')->exists($path)) {
+            $filename = basename($path);
+            $publicFile = $this->findPublicPackFile($filename);
+            $privateExists = Storage::disk('local')->exists($path);
+
+            if (! $publicMode && ! $publicFile && ! $privateExists) {
+                continue;
+            }
+
+            if ($publicMode || $publicFile) {
+                $size = $publicFile
+                    ? (int) filesize($publicFile)
+                    : ($privateExists ? (int) Storage::disk('local')->size($path) : 0);
+                $remoteUrl = $this->publicAnatomyUrl($filename);
+                $storedPath = $publicFile ? 'anatomy/'.$filename : ($privateExists ? $path : '');
+                $version = 'context-1k-'.substr(sha1($filename.'|'.$size.'|public'), 0, 10);
+                $existing = AnatomyAsset::query()->where('zid', $zid)->first();
+
+                if ($existing
+                    && $existing->remote_url === $remoteUrl
+                    && (int) $existing->file_size === $size
+                    && $existing->filename === $filename
+                ) {
+                    continue;
+                }
+
+                AnatomyAsset::query()->updateOrCreate(
+                    ['zid' => $zid],
+                    [
+                        'filename' => $filename,
+                        'path' => $storedPath,
+                        'remote_url' => $remoteUrl,
+                        'file_size' => $size,
+                        'version' => $version,
+                        'mime' => 'model/gltf-binary',
+                    ]
+                );
+
                 continue;
             }
 
@@ -190,7 +228,7 @@ class AnatomyAssetService
             AnatomyAsset::query()->updateOrCreate(
                 ['zid' => $zid],
                 [
-                    'filename' => basename($path),
+                    'filename' => $filename,
                     'path' => $path,
                     'remote_url' => null,
                     'file_size' => $size,
@@ -199,6 +237,53 @@ class AnatomyAssetService
                 ]
             );
         }
+    }
+
+    private function contextPacksUsePublicUrls(): bool
+    {
+        if ($this->findPublicPackFile('pack_skeleton.glb')) {
+            return true;
+        }
+
+        return AnatomyAsset::query()
+            ->whereNotIn('zid', array_keys($this->contextPackFiles()))
+            ->get()
+            ->contains(fn (AnatomyAsset $asset) => $this->isSameSitePublicAnatomyUrl($asset->publicUrl()));
+    }
+
+    private function isSameSitePublicAnatomyUrl(string $url): bool
+    {
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        if (! str_starts_with($path, '/anatomy/')) {
+            return false;
+        }
+
+        $host = parse_url($url, PHP_URL_HOST);
+        $requestHost = request()?->getHost();
+
+        return ! $host || ! $requestHost || strcasecmp((string) $host, (string) $requestHost) === 0;
+    }
+
+    private function findPublicPackFile(string $filename): ?string
+    {
+        $candidates = [
+            public_path('anatomy/'.$filename),
+            base_path('anatomy/'.$filename),
+            storage_path('app/public/anatomy/'.$filename),
+        ];
+
+        foreach ($candidates as $candidate) {
+            if (is_file($candidate) && filesize($candidate) > 0) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private function publicAnatomyUrl(string $filename): string
+    {
+        return '/anatomy/'.$filename;
     }
 
     public function contextPackManifest(?\DateTimeInterface $expiresAt = null): ?array

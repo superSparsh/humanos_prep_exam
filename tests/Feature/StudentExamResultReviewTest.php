@@ -9,6 +9,7 @@ use App\Models\QuizAttempt;
 use App\Models\QuizAttemptAnswer;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class StudentExamResultReviewTest extends TestCase
@@ -17,6 +18,7 @@ class StudentExamResultReviewTest extends TestCase
 
     public function test_student_result_page_includes_question_review_and_3d_viewer(): void
     {
+        Storage::fake('local');
         $student = User::factory()->create(['role' => User::ROLE_STUDENT]);
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
 
