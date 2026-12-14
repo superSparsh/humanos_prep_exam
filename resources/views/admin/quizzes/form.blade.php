@@ -17,10 +17,14 @@
             <label class="label">Description</label>
             <textarea class="textarea" name="description" rows="3">{{ old('description', $quiz->description) }}</textarea>
         </div>
+        {{-- Client: hide quiz duration (kept for later) --}}
+        {{--
         <div>
             <label class="label">Duration (minutes)</label>
             <input class="input" type="number" min="1" name="duration_minutes" value="{{ old('duration_minutes', $quiz->duration_minutes) }}" required>
         </div>
+        --}}
+        <input type="hidden" name="duration_minutes" value="{{ old('duration_minutes', $quiz->duration_minutes ?: 30) }}">
         <div>
             <label class="label">Pass mark (%)</label>
             <input class="input" type="number" min="0" max="100" name="pass_mark" value="{{ old('pass_mark', $quiz->pass_mark) }}" required>

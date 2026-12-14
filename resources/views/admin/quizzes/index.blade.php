@@ -18,7 +18,8 @@
         <thead>
         <tr>
             <th>Title</th>
-            <th>Time</th>
+            {{-- Client: hide quiz duration (kept for later) --}}
+            {{-- <th>Time</th> --}}
             <th>Pass</th>
             <th>Questions</th>
             <th>Attempts</th>
@@ -33,7 +34,8 @@
                     <div class="font-semibold">{{ $quiz->title }}</div>
                     <div class="text-xs text-ink-soft">by {{ $quiz->creator?->name }}</div>
                 </td>
-                <td>{{ $quiz->duration_minutes }} min</td>
+                {{-- Client: hide quiz duration (kept for later) --}}
+                {{-- <td>{{ $quiz->duration_minutes }} min</td> --}}
                 <td>{{ $quiz->pass_mark }}%</td>
                 <td>{{ $quiz->questions_count }}</td>
                 <td>{{ $quiz->attempts_count }}</td>

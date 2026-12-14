@@ -21,10 +21,13 @@
             <span class="quiz-preview-stat-label">Questions</span>
             <strong>{{ $questions->count() }}</strong>
         </div>
+        {{-- Client: hide quiz duration (kept for later) --}}
+        {{--
         <div class="quiz-preview-stat">
             <span class="quiz-preview-stat-label">Duration</span>
             <strong>{{ $quiz->duration_minutes }} min</strong>
         </div>
+        --}}
         <div class="quiz-preview-stat">
             <span class="quiz-preview-stat-label">Pass mark</span>
             <strong>{{ $quiz->pass_mark }}%</strong>

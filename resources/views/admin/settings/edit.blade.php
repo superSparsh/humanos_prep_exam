@@ -69,6 +69,11 @@
                         $isChannel = $setting->key === 'release_channel';
                     @endphp
 
+                    {{-- Client: hide quiz duration (kept for later) --}}
+                    @if($setting->key === 'default_duration_minutes')
+                        <input type="hidden" name="settings[{{ $setting->key }}]" value="{{ $oldValue }}">
+                        @continue
+                    @endif
                     <div class="grid gap-3 px-5 py-4 {{ $isWide || $setting->type === 'boolean' ? '' : 'sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] sm:items-start' }}">
                         <div class="min-w-0">
                             <label class="text-sm font-semibold tracking-tight text-ink" for="{{ $fieldId }}">{{ $setting->label }}</label>

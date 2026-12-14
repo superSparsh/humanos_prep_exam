@@ -5,7 +5,9 @@
 
 @section('content')
 <div class="panel mb-4 p-5">
-    <div class="text-sm text-ink-soft">{{ $quiz->duration_minutes }} min · pass {{ $quiz->pass_mark }}% · {{ $quiz->questions()->count() }} questions</div>
+    {{-- Client: hide quiz duration (kept for later) --}}
+    {{-- <div class="text-sm text-ink-soft">{{ $quiz->duration_minutes }} min · pass {{ $quiz->pass_mark }}% · {{ $quiz->questions()->count() }} questions</div> --}}
+    <div class="text-sm text-ink-soft">pass {{ $quiz->pass_mark }}% · {{ $quiz->questions()->count() }} questions</div>
 </div>
 
 <div class="table-wrap">
