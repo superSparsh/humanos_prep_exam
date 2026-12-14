@@ -39,6 +39,8 @@
                     <div class="exam-sync-bar" aria-hidden="true"><span id="pack-sync-bar"></span></div>
                     <div class="exam-sync-error" id="pack-sync-error" hidden></div>
                 </div>
+                {{-- Previous single-structure viewer kept for fallback packs --}}
+                {{--
                 <model-viewer
                     id="anatomy-viewer"
                     alt="Anatomy structure"
@@ -49,6 +51,8 @@
                     exposure="1.05"
                     style="display:none;"
                 ></model-viewer>
+                --}}
+                <div id="anatomy-viewer" class="anatomy-context-host" style="display:none;"></div>
                 <div class="exam-viewer-empty" id="anatomy-missing" hidden>
                     Model not available for this question yet.
                 </div>
@@ -158,7 +162,13 @@
 @endsection
 
 @push('scripts')
-<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+{{-- <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script> --}}
+<script type="module">
+import { mountAnatomyContext, packsToBlobUrls } from '/js/anatomy-context-viewer.js';
+window.mountAnatomyContext = mountAnatomyContext;
+window.packsToBlobUrls = packsToBlobUrls;
+window.dispatchEvent(new Event('anatomy-context-ready'));
+</script>
 <script>
 (() => {
     const token = document.querySelector('meta[name="csrf-token"]').content;
@@ -389,8 +399,38 @@
         return URL.createObjectURL(blob);
     }
 
+    async function waitForContextViewer() {
+        if (window.mountAnatomyContext && window.packsToBlobUrls) return;
+        await new Promise((resolve) => {
+            window.addEventListener('anatomy-context-ready', resolve, { once: true });
+        });
+    }
+
     async function showTargetModel() {
         syncMeta.textContent = 'Loading model…';
+        const files = packManifest.files || [];
+        const hasContext = files.some((f) => f.zid === 'pack_skeleton');
+
+        if (hasContext) {
+            await waitForContextViewer();
+            const packs = await window.packsToBlobUrls(files);
+            if (!packs.pack_skeleton) {
+                viewer.style.display = 'none';
+                missingEl.hidden = false;
+                return;
+            }
+            missingEl.hidden = true;
+            viewer.style.display = 'block';
+            await window.mountAnatomyContext(viewer, {
+                packs,
+                targetZid,
+                highlight: viewerRoot.dataset.highlight || '#E85D04',
+                cameraView,
+                allowRotate: true,
+            });
+            return;
+        }
+
         const url = await blobUrlForZid(targetZid);
         if (!url) {
             viewer.style.display = 'none';
@@ -420,6 +460,10 @@
                 return;
             }
             viewer.style.display = 'block';
+            if ((packManifest.files || []).some((f) => f.zid === 'pack_skeleton')) {
+                await showTargetModel();
+                return;
+            }
             viewer.setAttribute('src', file.url);
             viewer.setAttribute('camera-orbit', cameraOrbitFor(cameraView));
             return;

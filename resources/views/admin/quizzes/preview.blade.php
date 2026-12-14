@@ -44,7 +44,7 @@
             @php
                 $zid = $question->target_zid;
                 $file = collect($packManifest['files'] ?? [])->firstWhere('zid', $zid);
-                $url = $file['url'] ?? null;
+                $url = $file['url'] ?? ($contextPacks['pack_skeleton'] ?? null);
                 $camera = strtoupper(trim((string) ($question->camera_view ?: 'ANT')));
                 $metaBits = array_values(array_filter([
                     $zid ? 'Target '.$zid : null,
@@ -61,6 +61,10 @@
                             'size' => 'md',
                             'showMeta' => false,
                             'showHint' => true,
+                            'targetZid' => $zid,
+                            'contextPacks' => $contextPacks ?? null,
+                            'highlightColour' => $highlightColour ?? '#E85D04',
+                            'allowRotate' => (bool) $question->allow_rotate,
                             'emptyText' => $zid ? 'Missing asset for this target.' : 'No 3D on this question',
                         ])
                         @if($metaBits)
@@ -106,4 +110,5 @@
 
 @push('scripts')
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+<script type="module" src="/js/anatomy-context-viewer.js"></script>
 @endpush

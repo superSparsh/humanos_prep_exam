@@ -6,6 +6,14 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Exam') · HumanOS</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+    </script>
     <style>
         :root {
             --exam-ink: #12263a;
@@ -183,6 +191,8 @@
         }
         .exam-viewer {
             position: relative;
+            width: 100%;
+            max-width: 100%;
             margin: 0 0 18px;
             border: 1px solid var(--exam-line);
             border-radius: 14px;
@@ -199,6 +209,13 @@
             min-height: 320px;
             --progress-bar-color: var(--exam-accent);
             --progress-bar-height: 2px;
+        }
+        .exam-viewer #anatomy-viewer,
+        .anatomy-context-host {
+            width: 100%;
+            height: 100%;
+            min-height: 320px;
+            display: block;
         }
         .exam-viewer-hint {
             position: absolute;

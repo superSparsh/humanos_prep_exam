@@ -32,10 +32,31 @@
         default => '25deg 70deg 2.4m',
     };
     $cameraLabel = strtoupper(trim((string) $cameraView)) ?: 'ANT';
+    $contextPacks = $contextPacks ?? null;
+    $highlightColour = $highlightColour ?? '#E85D04';
+    $useContext = is_array($contextPacks) && !empty($contextPacks['pack_skeleton']) && filled($targetZid);
 @endphp
 <div class="anatomy-viewer-block">
     <div class="anatomy-viewer {{ $sizeClass }}">
-        @if($src)
+        @if($useContext)
+            <div
+                class="anatomy-context-host"
+                data-anatomy-context
+                data-target-zid="{{ $targetZid }}"
+                data-camera-view="{{ $cameraView }}"
+                data-highlight="{{ $highlightColour }}"
+                data-allow-rotate="{{ ($allowRotate ?? true) ? '1' : '0' }}"
+                data-packs='@json($contextPacks)'
+                style="width:100%;height:100%;min-height:280px;"
+            ></div>
+            @if($showHint)
+                <div class="anatomy-viewer-hint">
+                    <span>Drag to rotate</span>
+                    <span class="anatomy-viewer-hint-dot" aria-hidden="true"></span>
+                    <span>Scroll to zoom</span>
+                </div>
+            @endif
+        @elseif($src)
             <model-viewer
                 src="{{ $src }}"
                 alt="Anatomy structure"

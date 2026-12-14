@@ -47,17 +47,20 @@
                 $q = $answer->question;
                 $zid = $q?->target_zid;
                 $file = $zid ? collect($packManifest['files'] ?? [])->firstWhere('zid', $zid) : null;
-                $url = $file['url'] ?? null;
+                $url = $file['url'] ?? ($contextPacks['urls']['pack_skeleton'] ?? null);
                 $options = $q?->optionsMap() ?? [];
             @endphp
             <div class="panel overflow-hidden p-0">
                 <div class="grid gap-0 lg:grid-cols-2">
                     <div class="p-4 sm:p-5">
                         @include('partials.anatomy_viewer', [
-                            'src' => $url,
+                            'src' => $url ?: (($contextPacks['urls']['pack_skeleton'] ?? null)),
                             'cameraView' => $q?->camera_view ?: 'ANT',
                             'size' => 'md',
                             'showMeta' => false,
+                            'targetZid' => $zid,
+                            'contextPacks' => $contextPacks['urls'] ?? null,
+                            'highlightColour' => $highlightColour ?? '#E85D04',
                             'emptyText' => $zid ? '3D model unavailable for review.' : 'No 3D on this question.',
                         ])
                     </div>
@@ -127,4 +130,5 @@
 
 @push('scripts')
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+<script type="module" src="/js/anatomy-context-viewer.js"></script>
 @endpush

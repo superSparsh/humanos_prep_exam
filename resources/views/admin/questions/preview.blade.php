@@ -21,11 +21,15 @@
 <div class="preview-shell">
     <div class="preview-shell-media">
         @include('partials.anatomy_viewer', [
-            'src' => $modelUrl,
+            'src' => $modelUrl ?: ($contextPacks['pack_skeleton'] ?? null),
             'cameraView' => $question->camera_view ?: 'ANT',
             'size' => 'lg',
             'showMeta' => false,
             'showHint' => true,
+            'targetZid' => $question->target_zid,
+            'contextPacks' => $contextPacks ?? null,
+            'highlightColour' => $highlightColour ?? '#E85D04',
+            'allowRotate' => (bool) $question->allow_rotate,
             'emptyText' => $question->target_zid
                 ? 'Asset not registered for '.$question->target_zid
                 : 'No target structure on this question.',
@@ -79,4 +83,5 @@
 
 @push('scripts')
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+<script type="module" src="/js/anatomy-context-viewer.js"></script>
 @endpush

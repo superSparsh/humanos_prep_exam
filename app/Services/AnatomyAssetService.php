@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\Settings;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -153,8 +154,107 @@ class AnatomyAssetService
      *     files: list<array<string, mixed>>
      * }
      */
+    /**
+     * Full-body context packs used by the web viewer (skeleton + overlays).
+     *
+     * @return array<string, string>
+     */
+    public function contextPackFiles(): array
+    {
+        return [
+            'pack_skeleton' => 'anatomy/pack_skeleton.glb',
+            'pack_muscles' => 'anatomy/pack_muscles.glb',
+            'pack_nerves' => 'anatomy/pack_nerves.glb',
+        ];
+    }
+
+    public function ensureContextPacks(): void
+    {
+        foreach ($this->contextPackFiles() as $zid => $path) {
+            if (! Storage::disk('local')->exists($path)) {
+                continue;
+            }
+
+            $size = (int) Storage::disk('local')->size($path);
+            $existing = AnatomyAsset::query()->where('zid', $zid)->first();
+            $version = 'context-1k-'.substr(sha1($path.'|'.$size), 0, 10);
+
+            if ($existing
+                && $existing->path === $path
+                && (int) $existing->file_size === $size
+                && blank($existing->remote_url)
+            ) {
+                continue;
+            }
+
+            AnatomyAsset::query()->updateOrCreate(
+                ['zid' => $zid],
+                [
+                    'filename' => basename($path),
+                    'path' => $path,
+                    'remote_url' => null,
+                    'file_size' => $size,
+                    'version' => $version,
+                    'mime' => 'model/gltf-binary',
+                ]
+            );
+        }
+    }
+
+    public function contextPackManifest(?\DateTimeInterface $expiresAt = null): ?array
+    {
+        $this->ensureContextPacks();
+        $assets = AnatomyAsset::query()
+            ->whereIn('zid', array_keys($this->contextPackFiles()))
+            ->get()
+            ->keyBy('zid');
+
+        if (! $assets->has('pack_skeleton')) {
+            return null;
+        }
+
+        $expiresAt ??= now()->addHours(6);
+        $files = collect(array_keys($this->contextPackFiles()))
+            ->map(fn (string $zid) => $assets->get($zid))
+            ->filter()
+            ->map(function (AnatomyAsset $asset) use ($expiresAt) {
+                return [
+                    'zid' => $asset->zid,
+                    'filename' => $asset->filename,
+                    'size' => $asset->file_size,
+                    'version' => $asset->version,
+                    'source' => $asset->sourceLabel(),
+                    'url' => $asset->publicUrl($expiresAt),
+                ];
+            })
+            ->values();
+
+        return [
+            'files' => $files->all(),
+            'urls' => $files->mapWithKeys(fn (array $file) => [$file['zid'] => $file['url']])->all(),
+        ];
+    }
+
     public function buildPackManifest(Collection $zids, ?\DateTimeInterface $expiresAt = null): array
     {
+        $context = $this->contextPackManifest($expiresAt);
+        if ($context !== null) {
+            $files = collect($context['files']);
+            $packVersion = sha1(
+                $files->map(fn (array $file) => $file['zid'].':'.$file['version'].':'.$file['size'])->implode('|')
+            );
+
+            return [
+                'cdn_base_url' => (string) Settings::get('assets_cdn_base_url', ''),
+                'pack_version' => $packVersion,
+                'total_files' => $files->count(),
+                'total_size' => $files->sum('size'),
+                'missing_zids' => [],
+                'files' => $files->all(),
+                'context' => true,
+            ];
+        }
+
         $assets = AnatomyAsset::query()->whereIn('zid', $zids)->get();
         $missing = $zids->diff($assets->pluck('zid'))->values();
         $expiresAt ??= now()->addHours(6);

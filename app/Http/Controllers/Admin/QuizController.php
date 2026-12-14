@@ -104,10 +104,14 @@ class QuizController extends Controller
             ->unique()
             ->values();
 
+        $contextManifest = $this->anatomyAssets->contextPackManifest();
+
         return view('admin.quizzes.preview', [
             'quiz' => $quiz,
             'questions' => $questions,
             'packManifest' => $this->anatomyAssets->buildPackManifest($packZids),
+            'contextPacks' => $contextManifest['urls'] ?? null,
+            'highlightColour' => (string) \App\Support\Settings::get('highlight_colour', '#E85D04'),
         ]);
     }
 

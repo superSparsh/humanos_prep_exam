@@ -269,6 +269,8 @@ class ExamController extends Controller
         return view('student.exams.result', [
             'attempt' => $attempt,
             'packManifest' => $this->anatomyAssets->buildPackManifest($packZids),
+            'contextPacks' => $this->anatomyAssets->contextPackManifest(),
+            'highlightColour' => (string) Settings::get('highlight_colour', '#E85D04'),
         ]);
     }
 

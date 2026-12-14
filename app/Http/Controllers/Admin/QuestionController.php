@@ -70,7 +70,11 @@ class QuestionController extends Controller
             $modelUrl = $asset?->publicUrl();
         }
 
-        return view('admin.questions.preview', compact('question', 'modelUrl'));
+        $contextManifest = app(\App\Services\AnatomyAssetService::class)->contextPackManifest();
+        $contextPacks = $contextManifest['urls'] ?? null;
+        $highlightColour = (string) \App\Support\Settings::get('highlight_colour', '#E85D04');
+
+        return view('admin.questions.preview', compact('question', 'modelUrl', 'contextPacks', 'highlightColour'));
     }
 
     public function update(Request $request, Question $question)
