@@ -130,5 +130,5 @@
 
 @push('scripts')
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
-<script type="module" src="/js/anatomy-context-viewer.js"></script>
+<script type="module" src="/js/anatomy-context-viewer.js?v={{ filemtime(public_path('js/anatomy-context-viewer.js')) }}"></script>
 @endpush

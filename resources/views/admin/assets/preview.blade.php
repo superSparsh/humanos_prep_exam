@@ -34,7 +34,10 @@
         'cameraView' => 'ANT',
         'size' => 'lg',
         'showMeta' => false,
-        'showHint' => false,
+        'showHint' => true,
+        'targetZid' => $asset->zid,
+        'contextPacks' => $contextPacks ?? null,
+        'highlightColour' => $highlightColour ?? '#E85D04',
         'emptyText' => 'No URL for this asset.',
     ])
 </div>
@@ -42,4 +45,5 @@
 
 @push('scripts')
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+<script type="module" src="/js/anatomy-context-viewer.js?v={{ filemtime(public_path('js/anatomy-context-viewer.js')) }}"></script>
 @endpush

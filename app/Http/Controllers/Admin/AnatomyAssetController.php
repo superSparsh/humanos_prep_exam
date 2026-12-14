@@ -123,9 +123,13 @@ class AnatomyAssetController extends Controller
 
     public function preview(AnatomyAsset $asset)
     {
+        $contextManifest = $this->assets->contextPackManifest();
+
         return view('admin.assets.preview', [
             'asset' => $asset,
             'assetUrl' => $asset->publicUrl(),
+            'contextPacks' => $contextManifest['urls'] ?? null,
+            'highlightColour' => (string) \App\Support\Settings::get('highlight_colour', '#E85D04'),
         ]);
     }
 

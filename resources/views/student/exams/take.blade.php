@@ -164,7 +164,7 @@
 @push('scripts')
 {{-- <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script> --}}
 <script type="module">
-import { mountAnatomyContext, packsToBlobUrls } from '/js/anatomy-context-viewer.js';
+import { mountAnatomyContext, packsToBlobUrls } from '/js/anatomy-context-viewer.js?v={{ filemtime(public_path('js/anatomy-context-viewer.js')) }}';
 window.mountAnatomyContext = mountAnatomyContext;
 window.packsToBlobUrls = packsToBlobUrls;
 window.dispatchEvent(new Event('anatomy-context-ready'));

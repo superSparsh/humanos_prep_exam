@@ -78,32 +78,48 @@ async function loadGltf(loader, url) {
     return loader.loadAsync(url);
 }
 
-function fitCamera(camera, controls, root, view) {
-    const full = new THREE.Box3().setFromObject(root);
-    const focus = [];
+function visibleBox(root) {
+    const box = new THREE.Box3();
+    root.updateWorldMatrix(true, true);
     root.traverse((obj) => {
-        if (obj.isMesh && obj.visible && obj.userData.highlighted) focus.push(obj);
+        if (!obj.isMesh || !obj.visible || !obj.geometry) return;
+        let parent = obj.parent;
+        while (parent) {
+            if (parent.visible === false) return;
+            parent = parent.parent;
+        }
+        if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+        if (!obj.geometry.boundingBox) return;
+        box.union(obj.geometry.boundingBox.clone().applyMatrix4(obj.matrixWorld));
     });
-    const box = focus.length
-        ? focus.reduce((acc, mesh) => acc.expandByObject(mesh), new THREE.Box3())
-        : full;
-    const size = box.getSize(new THREE.Vector3());
-    const fullSize = full.getSize(new THREE.Vector3());
+    return box;
+}
+
+function fitCamera(camera, controls, root, view) {
+    const box = visibleBox(root);
+    if (box.isEmpty()) return null;
     const center = box.getCenter(new THREE.Vector3());
-    const maxDim = Math.max(size.x, size.y, size.z, 0.05);
-    const fullDim = Math.max(fullSize.x, fullSize.y, fullSize.z, 0.2);
-    const span = focus.length ? Math.max(maxDim * 3.4, fullDim * 0.22) : Math.max(maxDim, 0.2);
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    const radius = Math.max(sphere.radius, 0.05);
     const offset = cameraOffset(view);
-    camera.position.set(
-        center.x + offset.x * span * 1.7,
-        center.y + offset.y * span * 1.7,
-        center.z + offset.z * span * 1.7,
-    );
-    camera.near = Math.max(0.01, span / 200);
-    camera.far = Math.max(50, fullDim * 20);
+    const direction = new THREE.Vector3(offset.x, offset.y, offset.z).normalize();
+    const vFov = camera.fov * Math.PI / 180;
+    const aspect = Math.max(camera.aspect || 1, 0.2);
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+    const distance = (radius / Math.sin(Math.min(vFov, hFov) / 2)) * 1.18;
+    camera.position.copy(center).addScaledVector(direction, distance);
+    camera.near = Math.max(0.01, distance / 200);
+    camera.far = Math.max(80, distance * 24);
     camera.updateProjectionMatrix();
     controls.target.copy(center);
+    controls.minDistance = Math.max(radius * 0.08, 0.02);
+    controls.maxDistance = distance * 4;
     controls.update();
+    return {
+        position: camera.position.clone(),
+        target: center.clone(),
+        distance,
+    };
 }
 
 export async function mountAnatomyContext(container, options = {}) {
@@ -132,8 +148,12 @@ export async function mountAnatomyContext(container, options = {}) {
     const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 200);
     const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = true;
+    controls.dampingFactor = 0.14;
     controls.enablePan = false;
     controls.enableRotate = allowRotate;
+    controls.zoomSpeed = 2.8;
+    controls.rotateSpeed = 1.05;
+    controls.enableZoom = false;
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.78));
     const key = new THREE.DirectionalLight(0xffffff, 0.9);
@@ -151,12 +171,13 @@ export async function mountAnatomyContext(container, options = {}) {
     const musclesUrl = packs.pack_muscles || options.musclesUrl;
     const nervesUrl = packs.pack_nerves || options.nervesUrl;
 
-    const skeleton = await loadGltf(loader, skeletonUrl);
+    const previewPack = targetZid === 'pack_muscles' || targetZid === 'pack_nerves';
+    const skeleton = previewPack ? null : await loadGltf(loader, skeletonUrl);
     if (skeleton) root.add(skeleton.scene);
 
     let foundInSkeleton = false;
     let skeletonHits = 0;
-    if (skeleton && targetZid) {
+    if (skeleton && targetZid && targetZid !== 'pack_skeleton') {
         skeleton.scene.traverse((obj) => {
             if (obj.isMesh && matchesTarget(obj, targetZid)) {
                 foundInSkeleton = true;
@@ -166,6 +187,18 @@ export async function mountAnatomyContext(container, options = {}) {
         });
     }
     container.dataset.skeletonHits = String(skeletonHits);
+
+    if (targetZid === 'pack_muscles' && musclesUrl) {
+        const muscles = await loadGltf(loader, musclesUrl);
+        if (muscles) root.add(muscles.scene);
+        foundInSkeleton = true;
+    }
+
+    if (targetZid === 'pack_nerves' && nervesUrl) {
+        const nerves = await loadGltf(loader, nervesUrl);
+        if (nerves) root.add(nerves.scene);
+        foundInSkeleton = true;
+    }
 
     if (!foundInSkeleton && targetZid && musclesUrl) {
         const muscles = await loadGltf(loader, musclesUrl);
@@ -216,8 +249,68 @@ export async function mountAnatomyContext(container, options = {}) {
         camera.updateProjectionMatrix();
     }
 
+    let userMoved = false;
+    let home = null;
+    const markMoved = () => { userMoved = true; };
+    controls.addEventListener('start', markMoved);
+
+    function frameFullSkeleton() {
+        home = fitCamera(camera, controls, root, cameraView);
+        userMoved = false;
+    }
+
+    function resize() {
+        const width = container.clientWidth || 320;
+        const height = container.clientHeight || 320;
+        renderer.setSize(width, height, false);
+        camera.aspect = width / Math.max(height, 1);
+        camera.updateProjectionMatrix();
+        if (!userMoved) frameFullSkeleton();
+    }
+
+    function dollyTo(distance) {
+        const offset = camera.position.clone().sub(controls.target);
+        if (offset.lengthSq() === 0) return;
+        const next = THREE.MathUtils.clamp(distance, controls.minDistance || 0.02, controls.maxDistance || Infinity);
+        offset.setLength(next);
+        camera.position.copy(controls.target).add(offset);
+        controls.update();
+    }
+
+    canvas.addEventListener('wheel', (event) => {
+        event.preventDefault();
+        userMoved = true;
+        const delta = THREE.MathUtils.clamp(event.deltaY, -180, 180);
+        dollyTo(camera.position.distanceTo(controls.target) * Math.pow(0.9962, -delta));
+    }, { passive: false });
+
+    let pinchStart = 0;
+    let pinchDistance = 0;
+    canvas.addEventListener('touchstart', (event) => {
+        if (event.touches.length !== 2) return;
+        pinchStart = Math.hypot(
+            event.touches[0].clientX - event.touches[1].clientX,
+            event.touches[0].clientY - event.touches[1].clientY,
+        );
+        pinchDistance = camera.position.distanceTo(controls.target);
+        userMoved = true;
+    }, { passive: true });
+    canvas.addEventListener('touchmove', (event) => {
+        if (event.touches.length !== 2 || pinchStart <= 0) return;
+        event.preventDefault();
+        const now = Math.hypot(
+            event.touches[0].clientX - event.touches[1].clientX,
+            event.touches[0].clientY - event.touches[1].clientY,
+        );
+        dollyTo(pinchDistance * (pinchStart / Math.max(now, 1)));
+    }, { passive: false });
+
     resize();
-    fitCamera(camera, controls, root, cameraView);
+    frameFullSkeleton();
+    requestAnimationFrame(() => {
+        resize();
+        frameFullSkeleton();
+    });
 
     let frame = 0;
     const tick = () => {
@@ -227,14 +320,16 @@ export async function mountAnatomyContext(container, options = {}) {
     };
     tick();
 
-    const observer = new ResizeObserver(resize);
+    const observer = new ResizeObserver(() => resize());
     observer.observe(container);
 
     container._anatomyCleanup = () => {
         cancelAnimationFrame(frame);
         observer.disconnect();
+        controls.removeEventListener('start', markMoved);
         renderer.dispose();
     };
+    container._anatomyHome = () => home;
 
     return { scene, root };
 }
